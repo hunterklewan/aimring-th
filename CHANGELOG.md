@@ -4,6 +4,25 @@ All notable changes to AimBuddy. Format inspired by [Keep a Changelog](https://k
 
 Dates are in ISO-8601 (YYYY-MM-DD).
 
+## [0.1.0-th] - 2026-11-26
+
+AimRing TH, an unofficial Thai-localised fork of AimBuddy. **Based on AimBuddy** by 1337Xcode and contributors: https://github.com/1337Xcode/AimBuddy. Distributed under the same AimBuddy Community Free Use License v1.0; see `LICENSE` and `NOTICE.md`.
+
+### Added
+- Thai translation of the whole Android UI and of the in-game ImGui menu. Thai is the default language on a fresh install, and the language row still offers English, Chinese and Russian.
+- Noto Sans Thai UI in the overlay menu's font atlas, under the SIL Open Font License 1.1.
+- A new launcher icon: a cyan target ring on deep navy, as three PNG layers in `app/src/main/res/drawable-nodpi`.
+
+### Changed
+- Target marks are round rings around each target instead of corner brackets. The README explains the trade-off against the original bracket measurements.
+- The app is renamed AimRing TH. The applicationId is now `com.aimring.th`, so this fork installs beside the original AimBuddy.
+- The model store, update check and About links point at this fork, while the original project is credited in About, README and NOTICE.
+- The source and version are offered as `0.1.0-th` (versionCode 1).
+
+### Credits
+- Original project: AimBuddy, Copyright (c) 2026 AimBuddy Contributors, https://github.com/1337Xcode/AimBuddy.
+- This is not an official AimBuddy release and implies no endorsement by the original authors.
+
 ## [Unreleased]
 
 ### Added

@@ -17,10 +17,9 @@ data class UpdateInfo(
 object ReleaseFeed {
 
     /**
-     * A release carries two files (see the release workflow): `AimBuddy-v<version>.apk`, the app, and
-     * `AimBuddy-v<version>-debug.apk`, the debuggable build that installs next to it as another app.
+     * A release carries the app APK. This fork names it `AimRing-TH-<version>.apk`.
      */
-    private val APK_NAME = Regex("AimBuddy.*\\.apk")
+    private val APK_NAME = Regex("AimRing.*\\.apk")
     private const val DEBUG_APK_SUFFIX = "-debug.apk"
 
     private const val DIGEST_PREFIX = "sha256:"

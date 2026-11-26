@@ -57,7 +57,7 @@ class CaptureSession(
         val newReader = createReader(width, height)
         reader = newReader
         display = projection.createVirtualDisplay(
-            "AimBuddyCapture", width, height, densityDpi,
+            "AimRingTHCapture", width, height, densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
             newReader.surface, null, null
         )

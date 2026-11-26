@@ -397,8 +397,8 @@ private fun AppGroup(settings: SettingsView, appearance: Appearance, actions: Se
         row {
             SegmentedRow(
                 title = stringResource(R.string.s_language),
-                options = listOf("English", "中文", "Русский"),
-                selected = settings.int("language", 0).coerceIn(0, 2),
+                options = listOf("English", "中文", "Русский", "ไทย"),
+                selected = settings.int("language", 3).coerceIn(0, 3),
                 onSelect = actions.setLanguage,
             )
         }
@@ -459,6 +459,13 @@ private fun AboutGroup(updateStatus: UpdateStatus, autoUpdateCheck: Boolean, act
                 },
                 trailing = { Chevron() },
                 onClick = { actions.openUrl(Project.URL) },
+            )
+        }
+        row {
+            ListRow(
+                title = stringResource(R.string.about_based_on),
+                trailing = { RowValue("1337Xcode/AimBuddy") },
+                onClick = { actions.openUrl(Project.ORIGINAL_URL) },
             )
         }
         row {

@@ -158,6 +158,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // This Thai fork opens in Thai on a fresh install; the language row can still change it.
+        if (AppCompatDelegate.getApplicationLocales().isEmpty) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("th"))
+        }
         enableEdgeToEdge()
 
         setContent {
@@ -528,6 +532,7 @@ class MainActivity : AppCompatActivity() {
         val tag = when (index) {
             1 -> "zh"
             2 -> "ru"
+            3 -> "th"
             else -> "en"
         }
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))

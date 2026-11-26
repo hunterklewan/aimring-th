@@ -53,7 +53,7 @@ class AppUpdater(
         if (!folder.mkdirs()) {
             throw IOException("Could not create ${folder.path}")
         }
-        val file = File(folder, "AimBuddy-${info.version}.apk")
+        val file = File(folder, "AimRing-${info.version}.apk")
         var finished = false
         try {
             val digest = MessageDigest.getInstance("SHA-256")

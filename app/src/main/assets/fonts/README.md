@@ -8,6 +8,7 @@ font engine the menu uses, which used to leave the menu blank).
 | --- | --- | --- |
 | `Geist-Regular.ttf` | Geist by Vercel: Latin and Cyrillic text | SIL OFL 1.1 (`Geist-OFL.txt`) |
 | `NotoSansSC-Subset.ttf` | Noto Sans SC reduced to the characters the Chinese texts use | SIL OFL 1.1 (`NotoSansSC-OFL.txt`) |
+| `NotoSansThaiUI-Regular.ttf` | Noto Sans Thai UI, merged for Thai text | SIL OFL 1.1 (`NotoSansThai-OFL.txt`) |
 
 ## Adding or changing Chinese text
 
