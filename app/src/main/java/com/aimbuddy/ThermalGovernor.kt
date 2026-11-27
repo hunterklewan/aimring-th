@@ -1,59 +1,42 @@
 package com.aimbuddy
 
 import android.content.Context
-import android.os.PowerManager
 import android.util.Log
 
 /**
- * The most detections a second to run at a given thermal status of the phone, as the system reports
- * it: all of them while the phone is cool, fewer as it heats up. Zero means no limit.
- */
-internal fun detectionLimitFor(thermalStatus: Int): Float = when {
-    thermalStatus >= PowerManager.THERMAL_STATUS_SEVERE -> SEVERE_LIMIT_PER_SECOND
-    thermalStatus >= PowerManager.THERMAL_STATUS_MODERATE -> MODERATE_LIMIT_PER_SECOND
-    else -> 0f
-}
-
-private const val MODERATE_LIMIT_PER_SECOND = 30f
-private const val SEVERE_LIMIT_PER_SECOND = 15f
-private const val TAG = "ThermalGovernor"
-
-/**
- * Eases off detection when the phone says it is getting hot. The detector is the biggest thing
- * AimBuddy asks of the phone, so asking it for fewer detections a second is how AimBuddy helps the
- * phone cool down. While the phone is cool nothing changes.
+ * Keeps the detection rate at a fixed ceiling instead of following the phone's temperature.
+ *
+ * The original fork slowed down to 30 detections a second while the phone was warm and 15 while it was
+ * hot. On a tablet that reads "warm" as soon as a game runs, that turned into a permanent slowdown in
+ * the middle of a match. The ceiling here is a plain number of detections a second, chosen so the phone
+ * is not pushed for frames nobody sees: the capture itself costs nothing when the detector skips a
+ * frame, it is replaced by the next one.
  *
  * Use it from the main thread only.
  */
 class ThermalGovernor(private val context: Context) {
 
-    private val powerManager = context.getSystemService(PowerManager::class.java)
-    private val listener = PowerManager.OnThermalStatusChangedListener { status -> apply(status) }
-    private var watching = false
+    /** Detections a second at most. A phone with a 120 Hz screen gains nothing above this. */
+    private val ceiling = SCAN_LIMIT_PER_SECOND
 
-    /** Starts watching the phone's temperature, and applies what it says now. */
     fun start() {
-        if (watching) {
-            return
-        }
-        watching = true
-        apply(powerManager.currentThermalStatus)
-        powerManager.addThermalStatusListener(context.mainExecutor, listener)
+        Log.i(TAG, "Detection ceiling set to $ceiling a second (the thermal slowdown is off)")
+        NativeBridge.setDetectionRateLimit(ceiling)
     }
 
-    /** Stops watching and lifts the limit. */
+    /** Lifts the ceiling; the caller is shutting down. */
     fun stop() {
-        if (!watching) {
-            return
-        }
-        watching = false
-        powerManager.removeThermalStatusListener(listener)
         NativeBridge.setDetectionRateLimit(0f)
     }
 
-    private fun apply(status: Int) {
-        val limit = detectionLimitFor(status)
-        Log.i(TAG, "Thermal status $status: " + if (limit > 0f) "at most $limit detections a second" else "no limit")
-        NativeBridge.setDetectionRateLimit(limit)
+    private companion object {
+        const val TAG = "ScanRate"
+
+        /**
+         * Detections a second, whichever screen the phone has. At roughly 15 ms of work per frame this
+         * leaves the phone idle between frames, which is what keeps it cool, while still being faster
+         * than the eye can follow a target across the screen.
+         */
+        const val SCAN_LIMIT_PER_SECOND = 60f
     }
 }

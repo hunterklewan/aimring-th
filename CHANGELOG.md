@@ -4,6 +4,15 @@ All notable changes to AimBuddy. Format inspired by [Keep a Changelog](https://k
 
 Dates are in ISO-8601 (YYYY-MM-DD).
 
+## [0.2.4-th] - 2026-11-27
+
+### Changed
+- The thermal slowdown is gone: detection no longer drops to 30 a second while the phone is warm or 15
+  while it is hot, which on a tablet meant slowing down for the whole match.
+- Detections are capped at 60 a second instead, so the phone sits idle between frames and stays cooler
+  than it did while chasing a 120 Hz screen.
+- The test that covered the old thermal limits is removed with them.
+
 ## [0.2.3-th] - 2026-11-27
 
 ### Fixed

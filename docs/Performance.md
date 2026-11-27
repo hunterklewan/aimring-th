@@ -26,9 +26,15 @@ On the CPU the model runs on at most three of the fast cores, and the little cor
 
 The screen capture only delivers a frame when the screen changes, and the overlay is part of the screen. An overlay that redrew itself 60 times a second made the screen change 60 times a second, so the detector ran on every one of those frames even when the game showed a still picture (a loading screen, a menu, a pause). The overlay now compares each frame with the last one it drew and leaves out the ones that look the same. On the emulator, with the assist running over the app's own home screen, the app's threads used 214% and 203% of a core in two runs before the change and 46.6% and 2.6% in two runs after it (the readout was still settling in the first). While a game moves, the frames change and nothing is left out.
 
-## When the phone gets hot
+## Detection ceiling instead of a thermal slowdown
 
-Android reports how hot the phone is. While AimBuddy runs it listens: when the phone is warm (the system's "moderate" level) AimBuddy runs at most 30 detections a second, and when it is hot ("severe" or worse) at most 15. It goes back to full speed once the phone has cooled down. Frames over the limit are skipped, not held back, so the targets AimBuddy reports are as fresh as ever, only fewer. The performance readout shows the lower rate while this lasts. A phone that stays cool is never slowed down.
+The detector runs at most 60 detections a second, whatever the phone's temperature. The fork this app
+comes from slowed down to 30 a second while the phone was warm and 15 while it was hot; a tablet reports
+"warm" as soon as a game runs, so that became a permanent slowdown in the middle of a match.
+
+The ceiling costs nothing in freshness: a frame the ceiling skips is replaced by the next one, so the
+targets reported are never older than one detection. On a 15 ms per frame phone, 60 a second leaves the
+processor idle between frames, which is what keeps it cool.
 
 ## Reading the performance readout
 
