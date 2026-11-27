@@ -4,6 +4,46 @@ All notable changes to AimBuddy. Format inspired by [Keep a Changelog](https://k
 
 Dates are in ISO-8601 (YYYY-MM-DD).
 
+## [0.2.3-th] - 2026-11-27
+
+### Fixed
+- Importing a model whose network was exported at a fixed input size crashed the app: the check that
+  reads a new model ran the network at a guessed size, and ncnn died when the guessed size did not match
+  the export (a 160 px export holding 525 anchors). The check now runs each candidate size in a child
+  process, refuses a size whose anchor count disagrees with it, and writes the size it found into the
+  model's description so later starts load it directly.
+
+## [0.2.2-th] - 2026-11-27
+
+### Added
+- The first frame of the hidden capture and of the ordinary one is saved as a picture and described in the
+  trace file (image size, crop, row stride, pixel stride, display shape and rotation), so a wrong aim point
+  can be traced to the frame itself.
+
+## [0.2.1-th] - 2026-11-27
+
+### Fixed
+- The app crashed the moment Start was pressed when the hidden capture was used: the foreground service
+  declared the media projection type, which Android 14 and later refuse unless the player allowed the
+  capture dialog. The hidden run now declares a special use service, and the ordinary run keeps the
+  media projection one.
+### Added
+- A small trace file at Android/media/com.aimring.th/trace.log with the start steps and the last crash,
+  so a fault on a phone with no cable can be read afterwards.
+
+## [0.2.0-th] - 2026-11-27
+
+Capture that shows nothing on the phone, and a watch that keeps it alive.
+
+### Added
+- Hidden screen capture through Shizuku: the mirror is created by a small service that Shizuku starts as the shell user, so there is no permission dialog, no recording chip in the status bar, and no call to the "a screen recording is running" API that Android 14 added for apps. The frames reach the detector exactly as before.
+- A watch that asks the shell service whether the mirror is still there, starts it again a few times when Shizuku or the system took it away, and otherwise ends the run with a message and switches the next start to the ordinary capture.
+
+### Changed
+- The ordinary capture stays as the fallback, and is what a fresh install falls back to when Shizuku is not running or has not allowed the app.
+- The mirror's name is neutral (`AimRing`) instead of looking like a part of the system.
+- The source and version are offered as `0.2.0-th` (versionCode 2).
+
 ## [0.1.0-th] - 2026-11-26
 
 AimRing TH, an unofficial Thai-localised fork of AimBuddy. **Based on AimBuddy** by 1337Xcode and contributors: https://github.com/1337Xcode/AimBuddy. Distributed under the same AimBuddy Community Free Use License v1.0; see `LICENSE` and `NOTICE.md`.

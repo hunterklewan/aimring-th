@@ -7,6 +7,8 @@
     <!-- Foreground service for screen capture -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <!-- The hidden capture runs without a MediaProjection consent, so its service is a special use one -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
 
     <!-- Android 13+: lets the notification with the Stop button be shown -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -76,7 +78,11 @@
             android:name=".AssistService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="screen_mirror_for_on_device_vision" />
+        </service>
 
         <!-- Hears back from the system's installer about an update of the app. -->
         <receiver

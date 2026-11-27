@@ -238,4 +238,6 @@
     <string name="notice_open_github">Open GitHub</string>
     <string name="notice_dismiss">Got it</string>
     <string name="no_browser">No browser found.</string>
+    <string name="capture_lost">The hidden capture, which Shizuku carries, was lost. Start again to use the ordinary capture, which asks for the screen once.</string>
+    <string name="hidden_capture_lost">AimRing TH stopped: the hidden capture was lost. Start again to use the ordinary capture.</string>
 </resources>

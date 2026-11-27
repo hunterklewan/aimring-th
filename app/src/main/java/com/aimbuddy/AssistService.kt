@@ -42,7 +42,10 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
     private val mainHandler = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { runnable -> Thread(runnable, "aimbuddy-assist-start") }
 
-    private var capture: CaptureSession? = null
+    private var capture: ScreenCapture? = null
+
+    /** True while this run holds a MediaProjection consent, which decides the service type it may declare. */
+    private var usesProjection = false
     private var overlay: OverlayController? = null
     private var touchHelper: TouchHelper? = null
     private var thermalGovernor: ThermalGovernor? = null
@@ -66,6 +69,21 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         }
     }
     private val helperRestarts = RestartBudget(MAX_HELPER_RESTARTS, HELPER_RESTART_WINDOW_MS)
+
+    /** Asks now and then whether the hidden capture is still alive, once it is the one running. */
+    private val captureWatch = object : Runnable {
+        override fun run() {
+            if (!running) {
+                return
+            }
+            checkHiddenCapture()
+            mainHandler.postDelayed(this, CAPTURE_WATCH_MS)
+        }
+    }
+    private val captureRestarts = RestartBudget(MAX_CAPTURE_RESTARTS, CAPTURE_RESTART_WINDOW_MS)
+
+    /** True while a restart of the hidden capture is under way, so the watch does not start a second one. */
+    @Volatile private var captureRestartInFlight = false
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {}
@@ -109,6 +127,11 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
             // Streamer mode set in an earlier run holds from the first moment, even for the notification's icon.
             streamerMode = savedStreamerMode()
         }
+        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+        val resultData = intent.getParcelableExtraCompat<Intent>(EXTRA_RESULT_DATA)
+        // The service type has to match how this run captures: the media projection one is refused by
+        // the system unless the player allowed the dialog, which the hidden capture never shows.
+        usesProjection = resultData != null
         // The notification must exist before anything else: a foreground service has seconds to show one.
         showForegroundNotification()
         if (running) {
@@ -119,9 +142,11 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         AssistState.set(AssistState.Phase.STARTING)
         AssistState.setTouch(AssistState.Touch.Off)
 
-        val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
-        val resultData = intent.getParcelableExtraCompat<Intent>(EXTRA_RESULT_DATA)
-        if (resultData == null) {
+        // The hidden capture needs nothing from the player, so a start that carries no capture
+        // permission is a hidden one. Anything else must have been allowed by the dialog.
+        val hidden = resultData == null && CaptureMode.useHidden(this)
+        Trace.log("startRun hidden=$hidden projection=${resultData != null}")
+        if (resultData == null && !hidden) {
             fail(AssistState.Failure.CAPTURE_DENIED, "Screen capture was not allowed")
             return
         }
@@ -142,6 +167,9 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
                 Log.e(TAG, "The model could not be set up: ${e.message}", e)
                 false
             }
+            // Shizuku has to start the shell process, which takes a moment; that happens here too.
+            val shellBound = hidden && loaded && ShellDisplay.bindBlocking(packageName)
+            Trace.log("shell bound=$shellBound")
             mainHandler.post {
                 if (!running) {
                     return@post
@@ -151,7 +179,11 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
                     return@post
                 }
                 try {
-                    beginCapture(resultCode, resultData)
+                    if (hidden) {
+                        beginHiddenCapture(shellBound)
+                    } else {
+                        beginCapture(resultCode, resultData!!)
+                    }
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to start: ${e.message}", e)
                     fail(AssistState.Failure.START_FAILED, "Could not start: ${e.message}")
@@ -194,6 +226,43 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         }
         capture = session
         val (captureWidth, captureHeight) = session.start(shape.width, shape.height)
+        startRunning(shape, captureWidth, captureHeight)
+    }
+
+    /**
+     * Starts the mirror that Shizuku creates. It shows nothing on the phone: no permission dialog,
+     * no recording chip, and no call to the "being recorded" API on Android 14 and later.
+     */
+    private fun beginHiddenCapture(shellBound: Boolean) {
+        if (!shellBound) {
+            // The next start asks for the ordinary capture instead of failing the same way again.
+            CaptureMode.write(this, CaptureMode.STANDARD)
+            fail(AssistState.Failure.CAPTURE_LOST, "The hidden capture could not be started: Shizuku is not carrying it")
+            return
+        }
+        val shape = readDisplayShape()
+        val session = HiddenCaptureSession(resources.displayMetrics.densityDpi)
+        capture = session
+        val size = try {
+            session.start(shape.width, shape.height)
+        } catch (e: Exception) {
+            // The shell service is there but would not make the display: the next start uses the capture that asks.
+            capture = null
+            runCatching { session.stop() }
+            CaptureMode.write(this, CaptureMode.STANDARD)
+            fail(AssistState.Failure.CAPTURE_LOST, "The hidden capture did not start: ${e.message}")
+            return
+        }
+        startRunning(shape, size.first, size.second)
+        mainHandler.postDelayed(captureWatch, CAPTURE_WATCH_MS)
+    }
+
+    /** Everything after the first frame is available: the detector, the overlay, the display listener, and the touch helper. */
+    private fun startRunning(shape: DisplayShape, captureWidth: Int, captureHeight: Int) {
+        Trace.log(
+            "configureDisplay: display=${shape.width}x${shape.height} rotation=${shape.rotation} " +
+                "panel=${shape.panelWidth}x${shape.panelHeight} capture=${captureWidth}x$captureHeight"
+        )
         NativeBridge.configureDisplay(shape.width, shape.height, captureWidth, captureHeight, shape.rotation, shape.panelWidth, shape.panelHeight)
         shown = shape
 
@@ -219,6 +288,65 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         AssistState.set(AssistState.Phase.RUNNING)
         startTouchHelper()
         mainHandler.postDelayed(touchWatch, TOUCH_WATCH_MS)
+    }
+
+    /**
+     * Watches the hidden capture. Shizuku can be stopped, and the system can kill the shell process
+     * it started; either way the mirror stops producing frames without telling the app. The binder
+     * is asked instead: while it answers, the mirror is there.
+     */
+    private fun checkHiddenCapture() {
+        val session = capture as? HiddenCaptureSession ?: return
+        if (session.isHealthy() || captureRestartInFlight) {
+            return
+        }
+        if (!captureRestarts.tryUse(SystemClock.elapsedRealtime())) {
+            giveUpOnHiddenCapture()
+            return
+        }
+        Log.w(TAG, "The hidden capture was lost, starting it again")
+        captureRestartInFlight = true
+        // The display's shape is read here, on the main thread, where the rest of the display work
+        // happens; connecting to Shizuku and starting the shell process can take seconds and runs
+        // away from the main thread, so the screen keeps drawing targets meanwhile.
+        val current = readDisplayShape()
+        worker.execute {
+            var size: Pair<Int, Int>? = null
+            try {
+                if (!ShellDisplay.isAlive()) {
+                    ShellDisplay.unbind()
+                    ShellDisplay.bindBlocking(packageName)
+                }
+                size = session.restart(current.width, current.height)
+            } catch (e: Exception) {
+                Log.e(TAG, "The hidden capture could not be started again: ${e.message}", e)
+            }
+            mainHandler.post {
+                captureRestartInFlight = false
+                if (!running) {
+                    // The run ended while the restart was under way: nothing may stay capturing.
+                    runCatching { session.stop() }
+                    return@post
+                }
+                val newSize = size
+                if (newSize != null) {
+                    shown = current
+                    NativeBridge.configureDisplay(
+                        current.width, current.height, newSize.first, newSize.second,
+                        current.rotation, current.panelWidth, current.panelHeight,
+                    )
+                } else {
+                    giveUpOnHiddenCapture()
+                }
+            }
+        }
+    }
+
+    /** Ends a run whose hidden capture cannot be brought back, and makes the next start ask for the ordinary capture. */
+    private fun giveUpOnHiddenCapture() {
+        CaptureMode.write(this, CaptureMode.STANDARD)
+        Toast.makeText(this, R.string.hidden_capture_lost, Toast.LENGTH_LONG).show()
+        shutdown(AssistState.Failure.CAPTURE_LOST)
     }
 
     /**
@@ -348,6 +476,7 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         displayManager = null
         guarded("capture") { capture?.stop() }
         capture = null
+        guarded("shell display") { ShellDisplay.unbind() }
         guarded("native shutdown") { NativeBridge.shutdown() }
         NativeBridge.setStreamerModeListener(null)
         NativeBridge.setStopListener(null)
@@ -429,7 +558,14 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
             .addAction(0, getString(R.string.notification_menu), menu)
             .addAction(0, getString(R.string.notification_stop), stop)
             .build()
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        // Android 14+ rejects the media projection type unless the player allowed the capture dialog,
+        // so the hidden capture declares a special use service instead.
+        val type = when {
+            usesProjection -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            else -> 0
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
     }
 
     companion object {
@@ -443,18 +579,28 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         private const val MAX_HELPER_RESTARTS = 3
         private const val HELPER_RESTART_WINDOW_MS = 60_000L
 
+        /** How often the hidden capture is checked, and how many times it is started again before the ordinary one is used. */
+        private const val CAPTURE_WATCH_MS = 2_000L
+        private const val MAX_CAPTURE_RESTARTS = 3
+        private const val CAPTURE_RESTART_WINDOW_MS = 60_000L
+
         const val ACTION_START = "com.aimbuddy.action.START"
         const val ACTION_STOP = "com.aimbuddy.action.STOP"
         const val ACTION_MENU = "com.aimbuddy.action.MENU"
         private const val EXTRA_RESULT_CODE = "resultCode"
         private const val EXTRA_RESULT_DATA = "resultData"
 
-        /** Starts the assist with the result of the screen capture permission dialog. */
-        fun start(context: Context, resultCode: Int, resultData: Intent) {
+        /**
+         * Starts the assist. [resultData] is the result of the screen capture permission dialog, and
+         * is null when the hidden capture (which needs no dialog) is the one that starts.
+         */
+        fun start(context: Context, resultCode: Int, resultData: Intent?) {
             val intent = Intent(context, AssistService::class.java)
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_RESULT_CODE, resultCode)
-                .putExtra(EXTRA_RESULT_DATA, resultData)
+            if (resultData != null) {
+                intent.putExtra(EXTRA_RESULT_DATA, resultData)
+            }
             context.startForegroundService(intent)
         }
 

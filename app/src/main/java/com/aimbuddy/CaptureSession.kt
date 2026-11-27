@@ -1,5 +1,6 @@
 package com.aimbuddy
 
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -23,15 +24,16 @@ class CaptureSession(
     private val projection: MediaProjection,
     private val densityDpi: Int,
     private val onEnded: () -> Unit,
-) {
+) : ScreenCapture {
     private val thread = HandlerThread("aimbuddy-capture").also { it.start() }
     private val handler = Handler(thread.looper)
     private var reader: ImageReader? = null
     private var display: VirtualDisplay? = null
     private var stopped = false
+    private var dumped = false
 
     /** Size of the images produced now. */
-    var imageSize: Pair<Int, Int> = 0 to 0
+    override var imageSize: Pair<Int, Int> = 0 to 0
         private set
 
     private val callback = object : MediaProjection.Callback() {
@@ -52,7 +54,7 @@ class CaptureSession(
      * Starts mirroring a display of the given size. Returns the size of the images produced: the
      * display's shape, shrunk so its long edge is at most [MAX_LONG_EDGE].
      */
-    fun start(displayWidth: Int, displayHeight: Int): Pair<Int, Int> {
+    override fun start(displayWidth: Int, displayHeight: Int): Pair<Int, Int> {
         val (width, height) = captureSize(displayWidth, displayHeight)
         val newReader = createReader(width, height)
         reader = newReader
@@ -67,7 +69,7 @@ class CaptureSession(
     }
 
     /** Changes the size of the mirror after the display changed shape. Returns the new image size. */
-    fun resize(displayWidth: Int, displayHeight: Int): Pair<Int, Int> {
+    override fun resize(displayWidth: Int, displayHeight: Int): Pair<Int, Int> {
         val (width, height) = captureSize(displayWidth, displayHeight)
         val mirror = display ?: return imageSize
         val newReader = createReader(width, height)
@@ -82,7 +84,7 @@ class CaptureSession(
     }
 
     /** Ends the capture and releases everything. Safe to call more than once. */
-    fun stop() {
+    override fun stop() {
         if (stopped) {
             return
         }
@@ -119,6 +121,10 @@ class CaptureSession(
         try {
             val image = source.acquireLatestImage() ?: return
             try {
+                if (!dumped) {
+                    dumped = true
+                    describe(image)
+                }
                 // Native code copies the detector's region before returning, so the buffer
                 // can be handed straight back to the compositor afterwards.
                 val buffer = image.hardwareBuffer
@@ -134,6 +140,35 @@ class CaptureSession(
             }
         } catch (e: IllegalStateException) {
             Log.d(TAG, "Dropped a frame from a reader that was closing: ${e.message}")
+        }
+    }
+
+    /** Records the first frame's geometry and saves it, to compare against the hidden capture's frame. */
+    private fun describe(image: android.media.Image) {
+        val plane = image.planes.firstOrNull()
+        Trace.log(
+            "standard frame: image=${image.width}x${image.height} crop=${image.cropRect} " +
+                "rowStride=${plane?.rowStride} pixelStride=${plane?.pixelStride} format=${image.format}"
+        )
+        try {
+            val p = plane ?: return
+            val pixelStride = p.pixelStride.coerceAtLeast(4)
+            val rowPixels = p.rowStride / pixelStride
+            val buffer = p.buffer
+            buffer.rewind()
+            val raw = Bitmap.createBitmap(rowPixels, image.height, Bitmap.Config.ARGB_8888)
+            raw.copyPixelsFromBuffer(buffer)
+            val shown = Bitmap.createBitmap(raw, 0, 0, image.width, image.height)
+            val dir = java.io.File("/sdcard/Android/media/com.aimring.th")
+            dir.mkdirs()
+            java.io.File(dir, "frame-standard.png").outputStream().use {
+                shown.compress(Bitmap.CompressFormat.PNG, 90, it)
+            }
+            Trace.log("standard frame saved to Android/media/com.aimring.th/frame-standard.png")
+            raw.recycle()
+            shown.recycle()
+        } catch (e: Throwable) {
+            Trace.log("standard frame could not be saved: ${e.javaClass.simpleName}: ${e.message}")
         }
     }
 

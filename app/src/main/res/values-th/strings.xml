@@ -238,4 +238,6 @@
     <string name="notice_open_github">เปิด GitHub</string>
     <string name="notice_dismiss">เข้าใจแล้ว</string>
     <string name="no_browser">ไม่พบเบราว์เซอร์</string>
+    <string name="capture_lost">การจับภาพแบบซ่อนที่ Shizuku ทำให้ขาดการเชื่อมต่อ เริ่มใหม่เพื่อใช้การจับภาพปกติ (จะถามขออนุญาตจอหนึ่งครั้ง)</string>
+    <string name="hidden_capture_lost">AimRing TH หยุด: การจับภาพแบบซ่อนขาดการเชื่อมต่อ เริ่มใหม่เพื่อใช้การจับภาพปกติ</string>
 </resources>

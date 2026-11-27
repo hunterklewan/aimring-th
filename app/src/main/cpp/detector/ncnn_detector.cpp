@@ -2,10 +2,12 @@
 
 #include <ncnn/gpu.h>
 
+#include <algorithm>
 #include <chrono>
 #include <iterator>
 #include <vector>
 
+#include "../core/detection_decoder.h"
 #include "../core/output_agreement.h"
 #include "../settings.h"
 #include "../utils/logger.h"
@@ -16,7 +18,7 @@ namespace aimbuddy {
 namespace {
 
 /// Network input sizes tried, in order, when the model description does not state one.
-constexpr int kProbeInputSizes[] = {256, 320, 384, 416, 512, 640};
+constexpr int kProbeInputSizes[] = {256, 160, 192, 320, 384, 416, 512, 640};
 
 /// What ncnn's GpuInfo::type() says of a Vulkan device that is the CPU in disguise (SwiftShader on an
 /// emulator). It cannot beat the CPU path, and loading the network onto it takes about a minute.
@@ -81,11 +83,28 @@ bool NcnnDetector::probeOutput(ncnn::Net& net, const ModelProfile& declared) {
 
     // A model exported with a fixed shape only accepts its own input size, so the first size that
     // runs is the right one. A fully convolutional model accepts any size and gets the first.
-    for (const int size : sizes) {
+    for (size_t index = 0; index < sizes.size(); ++index) {
+        const int size = sizes[index];
         ncnn::Mat output;
         if (!runOnce(net, makeProbeImage(size), output) || output.empty() || output.c != 1 ||
             output.elempack != 1 || output.elemsize != sizeof(float)) {
             continue;
+        }
+        // An export with a fixed shape can still answer at another size and hand back a tensor of its
+        // own shape. Taking that size would scale every box wrongly and read past the anchors, so the
+        // anchor count, which states the size the network was built for, decides instead.
+        DecodeSpec probeSpec;
+        if (inferDecodeSpec(tensorData(output), output.h, output.w, declared.endToEndOutput, &probeSpec) &&
+            probeSpec.layout != OutputLayout::kEndToEnd) {
+            const int anchors = probeSpec.layout == OutputLayout::kChannelsFirst ? output.w : output.h;
+            const int implied = inferInputSize(anchors);
+            if (implied > 0 && implied != size) {
+                if (implied >= 32 && implied <= 2048 &&
+                    std::find(sizes.begin(), sizes.end(), implied) == sizes.end()) {
+                    sizes.push_back(implied);  // run it again at the size it says it wants
+                }
+                continue;
+            }
         }
         if (learnOutput(tensorData(output), output.h, output.w, size, declared)) {
             return true;

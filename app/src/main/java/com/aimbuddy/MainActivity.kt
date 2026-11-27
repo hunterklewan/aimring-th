@@ -103,7 +103,7 @@ class MainActivity : AppCompatActivity() {
             }
             // The question asked by Start is followed by the next step of Start; the one asked on the touch access screen is not.
             if (requestCode == REQUEST_SHIZUKU_PERMISSION) {
-                requestScreenCapture()
+                continueStartFlow()
             }
         }
     }
@@ -158,6 +158,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A phone or tablet with no cable leaves no crash log, so the app keeps its own.
+        Trace.init(applicationContext)
         // This Thai fork opens in Thai on a fresh install; the language row can still change it.
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("th"))
@@ -448,7 +450,25 @@ class MainActivity : AppCompatActivity() {
                 Log.w(TAG, "Shizuku permission request failed: ${e.message}")
             }
         }
+        // The hidden capture needs no dialog at all: when Shizuku can carry it, the assist starts
+        // at once and the phone shows no recording chip.
+        if (startWithHiddenCapture()) {
+            return
+        }
         requestScreenCapture()
+    }
+
+    /**
+     * Starts the assist with the mirror Shizuku creates, which shows nothing on the phone.
+     * Returns false when that capture is not the chosen one or cannot be carried, so the caller
+     * asks for the ordinary screen capture instead.
+     */
+    private fun startWithHiddenCapture(): Boolean {
+        if (!CaptureMode.useHidden(this)) {
+            return false
+        }
+        AssistService.start(this, 0, null)
+        return true
     }
 
     /** True when Shizuku is running, could carry the touch helper, and has not been allowed for this app yet. */

@@ -1,4 +1,7 @@
 #include <jni.h>
+
+#include <sys/wait.h>
+#include <unistd.h>
 #include <android/hardware_buffer.h>
 #include <android/hardware_buffer_jni.h>
 #include <ncnn/gpu.h>
@@ -379,15 +382,93 @@ Java_com_aimbuddy_NativeBridge_loadModelFiles(JNIEnv* env, jclass /* clazz */, j
  *
  * It uses a detector of its own, so it can run while the assist does; the one that finds targets is not touched.
  */
+/// Tries the model at one input size in a child process, so a model that makes the native code die
+/// cannot take the app down with it. Returns true and the size used when the child read it.
+static bool probeModelAt(const aimbuddy::ModelFiles& files, int size, int* found) {
+    int pipeFds[2];
+    if (pipe(pipeFds) != 0) {
+        return false;
+    }
+    const pid_t pid = fork();
+    if (pid < 0) {
+        close(pipeFds[0]);
+        close(pipeFds[1]);
+        return false;
+    }
+    if (pid == 0) {
+        close(pipeFds[0]);
+        aimbuddy::ModelProfile profile;
+        profile.inputSize = size;
+        int payload[2] = {0, 0};
+        const std::unique_ptr<aimbuddy::Detector> probe = aimbuddy::makeDetector(files.format);
+        if (probe != nullptr && probe->load(files, profile)) {
+            payload[0] = 1;
+            payload[1] = probe->inputSize();
+        }
+        const ssize_t written = write(pipeFds[1], payload, sizeof(payload));
+        (void)written;
+        close(pipeFds[1]);
+        _exit(0);
+    }
+    close(pipeFds[1]);
+    int payload[2] = {0, 0};
+    const ssize_t got = read(pipeFds[0], payload, sizeof(payload));
+    close(pipeFds[0]);
+    int status = 0;
+    waitpid(pid, &status, 0);
+    if (got != static_cast<ssize_t>(sizeof(payload)) || payload[0] != 1) {
+        return false;
+    }
+    if (found != nullptr) {
+        *found = payload[1];
+    }
+    return true;
+}
+
+/// Writes the size into the model's own description, so later starts load it without probing.
+static void rememberModelSize(const std::string& modelPath, int inputSize) {
+    if (modelPath.empty() || inputSize <= 0) {
+        return;
+    }
+    const size_t slash = modelPath.find_last_of('/');
+    const std::string dir = slash == std::string::npos ? std::string() : modelPath.substr(0, slash + 1);
+    std::string base = slash == std::string::npos ? modelPath : modelPath.substr(slash + 1);
+    const size_t dot = base.find_last_of('.');
+    if (dot != std::string::npos) {
+        base = base.substr(0, dot);
+    }
+    const std::string path = dir + base + ".json";
+    if (FILE* existing = fopen(path.c_str(), "rb")) {
+        fclose(existing);  // the player's own description wins
+        return;
+    }
+    FILE* out = fopen(path.c_str(), "wb");
+    if (out == nullptr) {
+        return;
+    }
+    fprintf(out, "{\"inputSize\": %d, \"endToEnd\": false}\n", inputSize);
+    fclose(out);
+}
+
 JNIEXPORT jboolean JNICALL Java_com_aimbuddy_NativeBridge_canReadModelFiles(JNIEnv* env, jclass /* clazz */, jint format,
                                                                               jstring modelPath, jstring weightsPath) {
     aimbuddy::ModelFiles files;
     if (!toModelFiles(env, format, modelPath, weightsPath, &files)) {
         return JNI_FALSE;
     }
-    const std::unique_ptr<aimbuddy::Detector> probe = aimbuddy::makeDetector(files.format);
-    const bool readable = probe != nullptr && probe->load(files, aimbuddy::ModelProfile());
-    return readable ? JNI_TRUE : JNI_FALSE;
+    // Small sizes first: an export with a fixed shape crashes the network when it is fed another
+    // size, and a phone model is usually smaller than a desktop one.
+    static const int kCheckSizes[] = {160, 192, 224, 256, 288, 320, 384, 416, 448, 480, 512, 576, 640};
+    for (const int size : kCheckSizes) {
+        int used = 0;
+        if (probeModelAt(files, size, &used)) {
+            rememberModelSize(files.modelPath, used);
+            LOGI("Model reads %d px input (tried %d)", used, size);
+            return JNI_TRUE;
+        }
+    }
+    LOGE("The model did not give a readable result at any input size");
+    return JNI_FALSE;
 }
 
 /** @brief Whether the player has chosen to find targets by a colour, which needs no model. */
