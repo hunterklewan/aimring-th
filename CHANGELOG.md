@@ -4,6 +4,13 @@ All notable changes to AimBuddy. Format inspired by [Keep a Changelog](https://k
 
 Dates are in ISO-8601 (YYYY-MM-DD).
 
+## [0.2.5-th] - 2026-11-27
+
+### Added
+- Short advice under the settings that decide what is found: the detection confidence, the detection
+  area, and a note in the Detection group that detection runs at most 60 times a second. All of it is in
+  Thai too.
+
 ## [0.2.4-th] - 2026-11-27
 
 ### Changed

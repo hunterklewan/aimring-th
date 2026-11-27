@@ -240,4 +240,7 @@
     <string name="no_browser">No browser found.</string>
     <string name="capture_lost">The hidden capture, which Shizuku carries, was lost. Start again to use the ordinary capture, which asks for the screen once.</string>
     <string name="hidden_capture_lost">AimRing TH stopped: the hidden capture was lost. Start again to use the ordinary capture.</string>
+    <string name="s_confidence_hint">Around 50&#8211;60%. Lower finds more targets and more things that are not enemies.</string>
+    <string name="s_zone_hint">Keep it near 200 px: a wider area makes every target smaller for the model, so it finds fewer.</string>
+    <string name="s_scan_note">Detection runs at most 60 times a second, which is more than the overlay draws and keeps the phone cool.</string>
 </resources>

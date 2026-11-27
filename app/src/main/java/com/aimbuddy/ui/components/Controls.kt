@@ -90,6 +90,7 @@ fun SliderRow(
     valueText: String,
     onValueChange: (Float) -> Unit,
     steps: Int = 0,
+    subtitle: String? = null,
 ) {
     val palette = AppTheme.palette
     val tight = LocalTightRows.current
@@ -110,6 +111,16 @@ fun SliderRow(
                 modifier = Modifier.weight(1f),
             )
             RowValue(valueText)
+        }
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textDim,
+                modifier = Modifier
+                    .padding(horizontal = Space.l, vertical = Space.xs)
+                    .clearAndSetSemantics { },
+            )
         }
         val colors = SliderDefaults.colors(
             thumbColor = Color.White,

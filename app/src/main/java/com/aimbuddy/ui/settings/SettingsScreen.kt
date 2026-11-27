@@ -217,7 +217,8 @@ private fun DetectionGroup(settings: SettingsView, actions: SettingsActions) {
     val byColour = settings.int("detector", 0) == 1
     Group(
         title = stringResource(R.string.settings_detection),
-        footer = stringResource(if (byColour) R.string.s_colour_footer else R.string.s_detect_footer),
+        footer = stringResource(if (byColour) R.string.s_colour_footer else R.string.s_detect_footer) +
+            "\n\n" + stringResource(R.string.s_scan_note),
     ) {
         row {
             SegmentedRow(
@@ -257,6 +258,7 @@ private fun DetectionGroup(settings: SettingsView, actions: SettingsActions) {
                     range = 0.1f..0.95f,
                     valueText = "${(confidence * 100).roundToInt()}%",
                     onValueChange = { actions.set("confidence", it.toString()) },
+                    subtitle = stringResource(R.string.s_confidence_hint),
                 )
             }
         }
@@ -268,6 +270,7 @@ private fun DetectionGroup(settings: SettingsView, actions: SettingsActions) {
                 range = 100f..650f,
                 valueText = "${zone.roundToInt()} px",
                 onValueChange = { actions.set("detectionZoneRadius", it.roundToInt().toString()) },
+                subtitle = stringResource(R.string.s_zone_hint),
             )
         }
     }
