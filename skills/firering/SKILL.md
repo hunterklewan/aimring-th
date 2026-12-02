@@ -86,3 +86,10 @@ GitHub Actions is billing-locked, so there is a private Kaggle kernel instead:
 ### Gotchas found while building
 - Upstream's `values/strings.xml` no longer has `about_based_on`, but our `SettingsScreen.kt` row reads it → `Unresolved reference 'about_based_on'`. Keep the key in `values/`, `values-ru/`, `values-zh/` (and `values-th/`) after every upgrade.
 - Signing: the APK is signed with the MicMask test key (`ad8ff0ba…686863`) so our builds replace each other.
+
+## 8. Thermal cap and hidden capture (2026-12-02)
+
+- **Thermal speed cap is now user-controlled.** `ThermalGovernor.apply()` reads prefs `noThermalLimit` (`"1"`/`"0"`, missing = on) via `KEY_NO_THERMAL` in `ThermalGovernor.kt`; on = `setDetectionRateLimit(0f)` always (full rate), off = upstream behaviour (30/s moderate, 15/s severe). UI: Settings › Performance (`PerformanceGroup` in `SettingsScreen.kt`), strings `settings_performance` / `s_no_thermal*` in values, th, ru, zh.
+- **Capture needs MediaProjection in this app.** `CaptureSession` (VirtualDisplay + ImageReader) is the only path, so the system asks to start capture every session and the green dot shows. There is no Shizuku-based capture here.
+- **How a no-permission capture looks** (reference: user's `/storage/emulated/0/AndroidCSProjects/Aimai`, "ultra" mode): a helper process running as shell through Shizuku exposes a `SystemIPC` binder; the app hands it an `ImageReader` Surface via `TRANSACTION_START_HIDDEN_DISPLAY`, the shell side creates a hidden `VirtualDisplay` (no `MediaProjection`, no dialog, no green dot) and stops it with `TRANSACTION_STOP_HIDDEN_DISPLAY`. Porting this to AimRing means writing that shell-side helper plus its binder + fallback to MediaProjection — a real feature, not a patch.
+- Reading the user's huge reference zips: extract under `$HOME` (never on `/sdcard`, 700 MB+), inspect, then `rm -rf` the copy and leave the original zip untouched.
