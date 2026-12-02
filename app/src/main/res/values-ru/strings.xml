@@ -235,4 +235,5 @@
     <string name="notice_open_github">Открыть GitHub</string>
     <string name="notice_dismiss">Понятно</string>
     <string name="no_browser">Браузер не найден.</string>
+    <string name="about_based_on">Основано на AimBuddy</string>
 </resources>

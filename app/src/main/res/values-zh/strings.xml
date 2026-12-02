@@ -235,4 +235,5 @@
     <string name="notice_open_github">打开 GitHub</string>
     <string name="notice_dismiss">知道了</string>
     <string name="no_browser">找不到浏览器。</string>
+    <string name="about_based_on">基于 AimBuddy</string>
 </resources>
