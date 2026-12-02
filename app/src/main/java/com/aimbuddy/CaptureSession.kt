@@ -40,6 +40,7 @@ class CaptureSession private constructor(
     private val handler = Handler(thread.looper)
     private var reader: ImageReader? = null
     private var display: VirtualDisplay? = null
+    private var hiddenMirror: HiddenPipeMirror? = null
     private var stopped = false
 
     /** Size of the images produced now. */
@@ -77,11 +78,15 @@ class CaptureSession private constructor(
             )
         } else {
             // Shell-side mirror: no permission dialog. Throws here when it is refused.
-            val why = HiddenCapture.start(
-                appContext ?: throw IllegalStateException("no context"),
-                newReader.surface, width, height
+            val mirror = HiddenPipeMirror(
+                context = appContext ?: throw IllegalStateException("no context"),
+                surface = newReader.surface,
+                width = width,
+                height = height,
+                onEnded = onEnded,
             )
-            if (why.isNotEmpty()) throw IllegalStateException(why)
+            mirror.start()
+            hiddenMirror = mirror
         }
         imageSize = width to height
         Log.i(TAG, "Capturing at ${width}x$height")
@@ -96,7 +101,10 @@ class CaptureSession private constructor(
             val oldReader = reader
             val newReader = createReader(width, height)
             reader = newReader
-            runCatching { HiddenCapture.start(appContext!!, newReader.surface, width, height) }
+            runCatching { hiddenMirror?.stop() }
+            hiddenMirror = HiddenPipeMirror(
+                appContext!!, newReader.surface, width, height, onEnded
+            ).also { runCatching { it.start() } }
             closeReader(oldReader)
             imageSize = width to height
             return imageSize
@@ -123,7 +131,8 @@ class CaptureSession private constructor(
         display = null
         closeReader(reader)
         reader = null
-        if (projection == null) runCatching { HiddenCapture.stop() }
+        if (projection == null) runCatching { hiddenMirror?.stop() }
+        hiddenMirror = null
         runCatching { projection?.unregisterCallback(callback) }
         runCatching { projection?.stop() }
         thread.quitSafely()   // lets the queued close run first

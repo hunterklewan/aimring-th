@@ -194,8 +194,8 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
      */
     private fun hiddenCaptureWanted(): Boolean {
         val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val on = prefs.getString(KEY_HIDDEN_CAPTURE, null) == "1"
-        return on && prefs.getBoolean(KEY_MIRROR_OK, false) && HiddenCapture.available(this)
+        val on = (prefs.getString(KEY_HIDDEN_CAPTURE, null) ?: "1") == "1"
+        return on && ShizukuCapture.available(this)
     }
 
     private fun beginCapture(resultCode: Int, resultData: Intent) {
