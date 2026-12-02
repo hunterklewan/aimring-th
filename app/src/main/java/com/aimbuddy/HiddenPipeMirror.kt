@@ -2,8 +2,9 @@ package com.aimbuddy
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.net.LocalServerSocket
-import android.net.LocalSocket
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import android.util.Log
 import android.view.Surface
 import java.io.BufferedInputStream
@@ -14,8 +15,9 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Mirrors the screen without the capture permission: [HiddenDisplayMain] runs as the shell user
- * through Shizuku, creates the hidden VirtualDisplay there, and streams frames back over a local
- * socket. Each frame is drawn into the [surface] of the reader the detector already uses, so the
+ * through Shizuku, creates the hidden VirtualDisplay there, and streams frames back over a loopback
+ * socket (the same transport the touch helper uses; a local abstract socket is refused for the
+ * shell user by SELinux). Each frame is drawn into the [surface] of the reader the detector already uses, so the
  * rest of the pipeline is untouched and the picture keeps the display's own shape: the mirror is
  * created at exactly the capture size, which is that shape scaled down.
  *
@@ -31,17 +33,16 @@ internal class HiddenPipeMirror(
 ) {
 
     private var process: Process? = null
-    private var server: LocalServerSocket? = null
+    private var server: ServerSocket? = null
     private var thread: Thread? = null
     @Volatile private var running = false
     private var bitmap: Bitmap? = null
 
     /** Starts the shell side and waits for its first frame. Throws when it will not come. */
-    fun start(waitMs: Long = 15_000) {
+    fun start(waitMs: Long = 9_000) {
         val apk = context.applicationInfo.sourceDir ?: throw IllegalStateException("no apk path")
-        val name = "aimring-hidden-${android.os.Process.myPid()}-${System.nanoTime()}"
         val local = try {
-            LocalServerSocket(name)
+            ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
         } catch (t: Throwable) {
             throw IllegalStateException("no socket: ${t.message}")
         }
@@ -49,7 +50,7 @@ internal class HiddenPipeMirror(
         val command = listOf(
             "/system/bin/sh", "-c",
             "CLASSPATH=$apk exec /system/bin/app_process /system/bin --nice-name=aimring-hidden " +
-                "com.aimbuddy.HiddenDisplayMain $width $height $name",
+                "com.aimbuddy.HiddenDisplayMain $width $height ${local.localPort}",
         )
         val started = ShizukuProcess.start(command)
         process = started
@@ -58,9 +59,9 @@ internal class HiddenPipeMirror(
         val errors = StringBuilder()
 
         val reader = Thread {
-            var client: LocalSocket? = null
+            var client: Socket? = null
             try {
-                client = local.accept()
+                client = local.accept()   // only the shell side may connect; the port is random
                 readLoop(client, started, firstFrame, errors)
             } catch (t: Throwable) {
                 Log.w(TAG, "mirror stopped: ${t.message}")
@@ -95,7 +96,7 @@ internal class HiddenPipeMirror(
     }
 
     private fun readLoop(
-        client: LocalSocket,
+        client: Socket,
         process: Process,
         firstFrame: CountDownLatch,
         errors: StringBuilder,

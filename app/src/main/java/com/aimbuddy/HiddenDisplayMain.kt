@@ -3,8 +3,8 @@ package com.aimbuddy
 import android.graphics.PixelFormat
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
-import android.net.LocalSocket
-import android.net.LocalSocketAddress
+import java.net.InetAddress
+import java.net.Socket
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
@@ -17,8 +17,9 @@ import java.io.OutputStream
  * `DisplayManager.createVirtualDisplay(name, width, height, mirrorDisplay, surface)` overload is
  * allowed here: the screen is mirrored with no capture dialog and no recording indicator.
  *
- * The frames go back over a local socket (`argv[2]`), because a Surface cannot be handed to another
- * process without a binder transaction.
+ * The frames go back over a loopback socket (`argv[2]` is its port), because a Surface cannot be
+ * handed to another process without a binder transaction. A local (abstract) socket is refused by
+ * SELinux for the shell user on this phone, loopback is not.
  *
  * Protocol, little endian: int magic (0x41494D52 "AIMR"), int width, int height, then for every
  * frame an int length followed by that many bytes of RGBA, rows tightly packed.
@@ -31,20 +32,21 @@ object HiddenDisplayMain {
     fun main(args: Array<String>) {
         val width = args.getOrNull(0)?.toIntOrNull() ?: 0
         val height = args.getOrNull(1)?.toIntOrNull() ?: 0
-        val socketName = args.getOrNull(2)
-        if (width <= 1 || height <= 1 || socketName.isNullOrEmpty()) {
-            System.err.println("usage: HiddenDisplayMain <width> <height> <socket>")
+        val port = args.getOrNull(2)?.toIntOrNull() ?: 0
+        if (width <= 1 || height <= 1 || port <= 0) {
+            System.err.println("usage: HiddenDisplayMain <width> <height> <port>")
             return
         }
         Looper.prepareMainLooper()
 
-        val socket = LocalSocket()
+        val socket = Socket()
         val out: OutputStream
         try {
-            socket.connect(LocalSocketAddress(socketName, LocalSocketAddress.Namespace.ABSTRACT))
-            out = BufferedOutputStream(socket.outputStream, 1 shl 16)
+            socket.tcpNoDelay = true
+            socket.connect(java.net.InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 4000)
+            out = BufferedOutputStream(socket.getOutputStream(), 1 shl 16)
         } catch (t: Throwable) {
-            System.err.println("could not reach the app: ${t.message}")
+            System.err.println("could not reach the app on $port: ${t.message}")
             return
         }
 
