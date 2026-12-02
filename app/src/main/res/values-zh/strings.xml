@@ -236,4 +236,8 @@
     <string name="notice_dismiss">知道了</string>
     <string name="no_browser">找不到浏览器。</string>
     <string name="about_based_on">基于 AimBuddy</string>
+    <string name="settings_performance">性能</string>
+    <string name="s_no_thermal">不限制发热降速</string>
+    <string name="s_no_thermal_short">手机发热时检测也不会变慢</string>
+    <string name="s_no_thermal_hint">开（默认）：始终全速检测。关：温热时每秒 30 次，过热时每秒 15 次。</string>
 </resources>

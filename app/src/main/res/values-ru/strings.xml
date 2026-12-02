@@ -236,4 +236,8 @@
     <string name="notice_dismiss">Понятно</string>
     <string name="no_browser">Браузер не найден.</string>
     <string name="about_based_on">Основано на AimBuddy</string>
+    <string name="settings_performance">Производительность</string>
+    <string name="s_no_thermal">Без ограничения по нагреву</string>
+    <string name="s_no_thermal_short">Обнаружение не замедляется при нагреве</string>
+    <string name="s_no_thermal_hint">Вкл. (по умолчанию): полная частота обнаружения. Выкл.: 30 в секунду при нагреве, 15 при сильном нагреве.</string>
 </resources>

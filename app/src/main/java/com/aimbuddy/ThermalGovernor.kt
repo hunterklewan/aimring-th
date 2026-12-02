@@ -18,6 +18,9 @@ private const val MODERATE_LIMIT_PER_SECOND = 30f
 private const val SEVERE_LIMIT_PER_SECOND = 15f
 private const val TAG = "ThermalGovernor"
 
+/** SharedPreferences key ของ «ไม่จำกัดตามความร้อน» (bool, ค่าเริ่มต้น true = เต็มประสิทธิภาพ) */
+const val KEY_NO_THERMAL = "noThermalLimit"
+
 /**
  * Eases off detection when the phone says it is getting hot. The detector is the biggest thing
  * AimBuddy asks of the phone, so asking it for fewer detections a second is how AimBuddy helps the
@@ -51,7 +54,20 @@ class ThermalGovernor(private val context: Context) {
         NativeBridge.setDetectionRateLimit(0f)
     }
 
+    /** true = ไม่จำกัดตามความร้อน (ผู้ใช้ขอประสิทธิภาพเต็ม) — ค่าเริ่มต้นเปิด */
+    private fun noLimit(): Boolean {
+        val v = context.getSharedPreferences("aimbuddy_prefs", Context.MODE_PRIVATE)
+            .getString(KEY_NO_THERMAL, null)
+        return if (v == null) true else v == "1"
+    }
+
     private fun apply(status: Int) {
+        // ผู้ใช้ขอประสิทธิภาพเต็ม: ค่าเริ่มต้น «ไม่จำกัดตามความร้อน» (เปิด/ปิดได้ในหน้าตั้งค่า)
+        if (noLimit()) {
+            Log.i(TAG, "Thermal status $status ignored: no limit (full performance)")
+            NativeBridge.setDetectionRateLimit(0f)
+            return
+        }
         val limit = detectionLimitFor(status)
         Log.i(TAG, "Thermal status $status: " + if (limit > 0f) "at most $limit detections a second" else "no limit")
         NativeBridge.setDetectionRateLimit(limit)

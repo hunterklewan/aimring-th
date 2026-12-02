@@ -238,4 +238,8 @@
     <string name="notice_dismiss">Got it</string>
     <string name="no_browser">No browser found.</string>
     <string name="about_based_on">Built on AimBuddy</string>
+    <string name="settings_performance">Performance</string>
+    <string name="s_no_thermal">No thermal limit</string>
+    <string name="s_no_thermal_short">Detections never slow down when the phone heats up</string>
+    <string name="s_no_thermal_hint">On (default): the detector always runs at full rate. Off: 30 detections a second when the phone is warm, 15 when it is hot.</string>
 </resources>

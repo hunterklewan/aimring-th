@@ -239,4 +239,8 @@
     <string name="notice_dismiss">เข้าใจแล้ว</string>
     <string name="no_browser">ไม่พบเบราว์เซอร์</string>
     <string name="models_import_pick_both">เลือกไฟล์ .tflite หรือเลือกไฟล์ .param กับ .bin ของโมเดลเดียวกันพร้อมกัน</string>
+    <string name="settings_performance">ประสิทธิภาพ</string>
+    <string name="s_no_thermal">ไม่จำกัดตามความร้อน</string>
+    <string name="s_no_thermal_short">การตรวจจับไม่ช้าลงแม้เครื่องร้อน</string>
+    <string name="s_no_thermal_hint">เปิด (ค่าเริ่มต้น): ตรวจจับเต็มความเร็วตลอด. ปิด: 30 ครั้ง/วินาทีเมื่อเครื่องอุ่น และ 15 ครั้ง/วินาทีเมื่อร้อน</string>
 </resources>

@@ -120,6 +120,7 @@ fun SettingsScreen(
         item { DetectionGroup(settings, actions) }
         item { AimGroup(settings, actions) }
         item { CameraGroup(settings, actions) }
+        item { PerformanceGroup(settings, actions) }
         item { TouchGroup(settings, actions) }
         item { AppGroup(settings, appearance, actions) }
         item { AboutGroup(updateStatus, autoUpdateCheck, actions, onShowNotices = { showNotices = true }) }
@@ -333,6 +334,20 @@ private fun AimGroup(settings: SettingsView, actions: SettingsActions) {
 }
 
 /** How the game's camera answers a finger: measured while playing, or set by hand. */
+@Composable
+private fun PerformanceGroup(settings: SettingsView, actions: SettingsActions) {
+    Group(title = stringResource(R.string.settings_performance), footer = stringResource(R.string.s_no_thermal_hint)) {
+        row {
+            SwitchRow(
+                title = stringResource(R.string.s_no_thermal),
+                subtitle = stringResource(R.string.s_no_thermal_short),
+                checked = settings.bool(com.aimbuddy.KEY_NO_THERMAL, true),
+                onCheckedChange = { actions.set(com.aimbuddy.KEY_NO_THERMAL, if (it) "1" else "0") },
+            )
+        }
+    }
+}
+
 @Composable
 private fun CameraGroup(settings: SettingsView, actions: SettingsActions) {
     Group(title = stringResource(R.string.settings_camera), footer = stringResource(R.string.s_calibration_footer)) {
