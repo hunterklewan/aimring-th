@@ -52,6 +52,13 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
     /** True when the screen is mirrored by the shell side through Shizuku, so no capture grant exists. */
     private var shizukuMirror = false
 
+    /**
+     * Foreground service type announced to the system. It starts as dataSync, which needs no special
+     * grant, and only becomes mediaProjection once that grant is really in hand: Android 14 and
+     * later refuse that type otherwise and take the whole app down.
+     */
+    private var fgsType = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+
     /** Between the start and the end of a run; false once [shutdown] has begun. */
     private var running = false
 
@@ -200,10 +207,12 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
                 s
             }.getOrElse { e ->
                 Log.w(TAG, "shell mirror unavailable, asking for capture permission: ${e.message}")
+                CrashLog.mark(this, "mirror failed: ${e.message}")
                 null
             }
             if (hidden != null) {
                 Log.i(TAG, "Capturing through Shizuku: no permission needed")
+                CrashLog.mark(this, "mirror: shizuku (no permission)")
                 capture = hidden
                 runWithSession(hidden, shape)
                 return
@@ -218,6 +227,9 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         val projectionManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val projection = projectionManager.getMediaProjection(resultCode, resultData)
             ?: throw IllegalStateException("The system did not give out a screen capture")
+        // The grant is in hand now, so the notification may announce mediaProjection.
+        fgsType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        runCatching { showForegroundNotification() }
 
         val session = try {
             CaptureSession(projection, resources.displayMetrics.densityDpi) {
@@ -242,6 +254,7 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         shape: DisplayShape,
         startedSize: Pair<Int, Int>? = null,
     ) {
+        CrashLog.mark(this, "capture ${session.imageSize.first}x${session.imageSize.second}")
         val (captureWidth, captureHeight) = startedSize ?: session.imageSize
         NativeBridge.configureDisplay(shape.width, shape.height, captureWidth, captureHeight, shape.rotation, shape.panelWidth, shape.panelHeight)
         shown = shape
@@ -479,14 +492,7 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
             .addAction(0, getString(R.string.notification_menu), menu)
             .addAction(0, getString(R.string.notification_stop), stop)
             .build()
-        // The mediaProjection type is only allowed once the player granted capture; the hidden
-        // Shizuku mirror has no such grant, so it uses dataSync instead and the system accepts it.
-        val type = if (shizukuMirror) {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        } else {
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-        }
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgsType)
     }
 
     companion object {
