@@ -1,0 +1,73 @@
+# firering / AimRing TH — fork maintenance
+
+Thai-localised fork of **AimBuddy** (aim assist / overlay bot for Android shooters: screen capture + NCNN detector + second-finger touch through Shizuku or root). Skill name requested as `firering`; the project itself is called **AimRing TH**.
+
+## 1. Repos and identity
+
+| What | Where |
+| --- | --- |
+| Our fork | `https://github.com/hunterklewan/aimring-th` (branch **`master`**) |
+| Upstream | `https://github.com/1337Xcode/AimBuddy` (branch **`master`**) |
+| Local clone | `~/aimring-th` |
+| Package / app id | `com.aimbuddy` (keep it: same id + same signing key = installs over the old copy) |
+| Version source | `gradle.properties` → `aimbuddy.versionName` / `aimbuddy.versionCode` (single source of truth; `app/build.gradle` reads them) |
+| Branding | `Project.kt` — `OWNER = "hunterklewan"`, `ORIGINAL_OWNER = "1337Xcode"`; the app-update feed reads our releases |
+| Thai UI | `app/src/main/res/values-th/strings.xml` (+ `values/`, `values-ru/`, `values-zh/` all carry the AimRing TH name) |
+
+## 2. Layout worth knowing
+
+- `app/src/main/java/com/aimbuddy/` — `MainActivity`, `Project` (repo constants), `StaticField` (persisted prefs), `Http`, `update/` (`AppUpdater`, `ReleaseFeed`), `ui/settings/SettingsScreen.kt`, overlay/renderer, `detector/` (NCNN wrapper + GPU guard), `touch/` (Shizuku/root touch helper `libaimtouch.so`).
+- `app/src/main/cpp/` — CMake + ncnn glue. `ndkVersion = '29.0.13113456 rc1'`, `abiFilters 'arm64-v8a'`, ncnn from `app/src/main/ncnn-<ver>-android-vulkan`.
+- `model/` — the **model store**: `index.json` (schema 1: id/title/description/version + `param`/`bin`/`profile` entries with size + sha256), one folder per model, `index.py` regenerates the hashes. The app downloads these over HTTP and verifies size+sha256 before swapping.
+- `training/` — Python: universal labelling, teacher models, ONNX→NCNN export (`training/universal/`), plus tests.
+- `site/` — GitHub Pages (`deploy-pages.yml`).
+- `.github/workflows/` — `build-apk.yml` (debug APK on push to master), `release.yml`, `models.yml`, `deploy-pages.yml`. **GitHub Actions is billing-locked for this account**, so builds are done on Kaggle instead (see §5).
+
+## 3. Upgrade to a newer upstream (the routine that works)
+
+```bash
+cd ~/aimring-th
+git fetch upstream master                     # upstream remote = https://github.com/1337Xcode/AimBuddy.git
+git log --oneline -1 upstream/master
+git rev-list --count HEAD..upstream/master    # how far behind
+git checkout -B th-upgrade upstream/master
+git cherry-pick --no-commit <our-branding-commit>   # our single squashed commit, e.g. a559667
+```
+
+Conflicts are almost always exactly three files: `values/strings.xml`, `values-ru/strings.xml`, `values-zh/strings.xml`, because our commit renames AimBuddy → AimRing TH. Resolve mechanically — **take upstream, then rename**:
+
+```bash
+for f in app/src/main/res/values/strings.xml app/src/main/res/values-ru/strings.xml app/src/main/res/values-zh/strings.xml; do
+  git checkout --ours "$f" && sed -i 's/AimBuddy/AimRing TH/g' "$f"
+done
+git add -A
+```
+
+Then:
+1. Check Thai coverage against the new English keys (`values-th/strings.xml`): list keys in `values/strings.xml` that are missing from `values-th/` and translate them (fallback is English, but the user reads Thai). One-liner used last time:
+   `python3 - <<'PY'` with regex on `<string name="([^"]+)"` for both files, print the missing ones.
+2. Bump `gradle.properties`: `aimbuddy.versionName=<upstream>-th` (e.g. `0.1.1-th`) and `aimbuddy.versionCode=+1`.
+3. Verify the model store grew: `python3 -c "import json;print([m['id'] for m in json.load(open('model/index.json'))['models']])"` and that each `model/<id>/` has `model.param|bin|json`. New upstream models appear automatically because `index.json` comes from upstream.
+4. Commit once, `git branch -f master HEAD`, then push with `-f` (history is rewritten).
+
+**Why the fork exists:** Thai UI + round target rings + own icon + own release feed. Nothing else should diverge, so keep exactly one branding commit — that is what makes the cherry-pick cheap.
+
+## 4. Models (the thing users ask about)
+
+- The APK **carries no model**. On first run the Models screen lists `model/index.json` from our repo and downloads the weights; the old model stays until the new one is complete.
+- Current ids: `aimbuddy-general` (General 2, cross-game), `aimbuddy-first-person`, `aimbuddy-third-person`.
+- If a release "has no new models", check that `model/index.json` and `model/<id>/` came from upstream and that the release asset list / `models.yml` is current; the app reads the store from the repo, not from the APK.
+- Importing your own model: pick a `.tflite`, or `.param` + `.bin` together — the import runs in its own process and refuses NCNN weights that belong to another network.
+
+## 5. Build
+
+- Upstream CI: `build-apk.yml` needs JDK 17, `platforms;android-35`, `build-tools;36.0.0`, `ndk;29.0.13113456`, `cmake;3.22.1`; produces `app/build/outputs/apk/debug/app-debug.apk`.
+- **GitHub Actions is unusable** ("account is locked due to a billing issue") — build on Kaggle with the same recipe used for MicMask Pro TH: install the SDK/NDK/CMake packages, `chmod +x gradlew`, `./gradlew assembleDebug`, then fetch the APK from the kernel output with the Kaggle REST API (`GET /api/v1/kernels/output?userName=…&kernelSlug=…` → `kaggleusercontent.com` URL → `curl -L -C -`).
+- Debug builds are signed with the debug keystore, so they only replace each other; for install-over-old use the same keystore as the previous AimRing TH release.
+
+## 6. Gotchas
+
+- `pkill -f <script>` kills the calling shell if the command line matches — target the full interpreter path.
+- Adreno 840 crash was fixed by ncnn `20260526`; do not roll the prebuilt back. The app also keeps the GPU off after a crash ("GPU guard").
+- No usable touchscreen (emulators/cloud phones) → touch helper refuses; the diagnostics screen now names every input device and why it does not fit.
+- `values-th/strings.xml` must stay in sync with `values/strings.xml` key names or Android shows the English string — after every upgrade run the missing-key check in §3.
