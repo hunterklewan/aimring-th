@@ -28,6 +28,10 @@ object CrashLog {
     private fun append(ctx: Context, text: String) {
         runCatching {
             val target = uri ?: find(ctx) ?: create(ctx)
+            if (target == null) {
+                fallback(ctx, text)
+                return@runCatching
+            }
             uri = target
             ctx.contentResolver.openOutputStream(target, "wa")?.use {
                 it.write(text.toByteArray())
