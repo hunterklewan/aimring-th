@@ -150,6 +150,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
+        CrashLog.mark(this, "boot versionCode=${BuildConfig.VERSION_CODE}", truncate = true)
         // This Thai fork opens in Thai on a fresh install; the language row can still change it.
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("th"))
