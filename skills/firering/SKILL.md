@@ -93,3 +93,15 @@ GitHub Actions is billing-locked, so there is a private Kaggle kernel instead:
 - **Capture needs MediaProjection in this app.** `CaptureSession` (VirtualDisplay + ImageReader) is the only path, so the system asks to start capture every session and the green dot shows. There is no Shizuku-based capture here.
 - **How a no-permission capture looks** (reference: user's `/storage/emulated/0/AndroidCSProjects/Aimai`, "ultra" mode): a helper process running as shell through Shizuku exposes a `SystemIPC` binder; the app hands it an `ImageReader` Surface via `TRANSACTION_START_HIDDEN_DISPLAY`, the shell side creates a hidden `VirtualDisplay` (no `MediaProjection`, no dialog, no green dot) and stops it with `TRANSACTION_STOP_HIDDEN_DISPLAY`. Porting this to AimRing means writing that shell-side helper plus its binder + fallback to MediaProjection — a real feature, not a patch.
 - Reading the user's huge reference zips: extract under `$HOME` (never on `/sdcard`, 700 MB+), inspect, then `rm -rf` the copy and leave the original zip untouched.
+
+## 9. Hidden mirror through Shizuku (implemented 0.2.0-th)
+
+Ported from the user's AiMai "ultra" mode, which works exactly this way:
+
+- `app/src/main/aidl/com/aimbuddy/IHiddenCapture.aidl` — `start(in Surface, int w, int h)`, `stop()`, `frames()`.
+- `HiddenCaptureService` — declared in the manifest, run **as shell** through `Shizuku.bindUserService`; it calls the hidden static `DisplayManager.createVirtualDisplay(name, w, h, displayIdToMirror=0, surface)` by reflection. Shell holds `CAPTURE_VIDEO_OUTPUT`, so the call is allowed and **no capture dialog and no recording dot appear**. `buildFeatures { aidl = true }` is required.
+- `HiddenCapture` (app side) — `available()`, `connect()` (5 s latch), `start(ctx, surface, w, h)`, `stop()`; it keeps the `UserServiceArgs` so `unbindUserService` gets the same instance.
+- `CaptureSession` has a second constructor `CaptureSession(context, densityDpi, onEnded)` that mirrors through `HiddenCapture`; `resize()` restarts the shell display on a fresh reader surface; `stop()` calls `HiddenCapture.stop()`.
+- `MainActivity.requestScreenCapture()` skips the permission dialog when prefs `hiddenCapture` is on (default on) and Shizuku is available, calling `AssistService.startHidden()`; the service reads the `hiddenOnly` extra so null projection data does not fail the start. Any failure inside `beginCapture` falls back to the MediaProjection path.
+- Settings › Performance holds both switches: **No thermal limit** (`noThermalLimit`) and **No capture permission (Shizuku)** (`hiddenCapture`).
+- Release upload: `POST /repos/hunterklewan/aimring-th/releases` then `POST https://uploads.github.com/repos/.../releases/<id>/assets?name=<file>` with the APK as `--data-binary`. Release `v0.2.0-th` (id 466406777) carries `AimRing-TH-0.2.0-th-debug.apk`.
