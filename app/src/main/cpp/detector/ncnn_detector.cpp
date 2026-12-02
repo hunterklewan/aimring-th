@@ -82,7 +82,7 @@ bool NcnnDetector::loadNet(ncnn::Net& net, const char* paramPath, const char* bi
     }
     if (net.load_param(paramPath) != 0 || !loadWeightsWhole(net, binPath)) {
         LOGE("Could not read the model files %s and %s", paramPath, binPath);
-        appendNativeError("cannot read " + paramPath + " / " + binPath);
+        appendNativeError(std::string("cannot read ") + paramPath + " / " + binPath);
         net.clear();
         return false;
     }
