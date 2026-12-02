@@ -184,8 +184,13 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
             Log.e(TAG, "No model is installed")
             return false
         }
-        val ok = NativeBridge.loadModel(model.files, ModelProfileSpec.readFor(model.files.modelPath))
-        CrashLog.mark(this, "model=${model.files.modelPath.substringAfterLast('/')} loaded=$ok files=${model.files}")
+        val spec = ModelProfileSpec.readFor(model.files.modelPath)
+        val ok = NativeBridge.loadModel(model.files, spec)
+        CrashLog.mark(
+            this,
+            "model=${model.files.modelPath.substringAfterLast('/')} loaded=$ok input=${spec.inputSize} " +
+                "err=${if (ok) "" else runCatching { NativeBridge.lastNativeError() }.getOrDefault("?")}",
+        )
         return ok
     }
 

@@ -7,6 +7,7 @@
 #include <iterator>
 #include <vector>
 
+#include "../core/native_error.h"
 #include "../core/output_agreement.h"
 #include "../settings.h"
 #include "../utils/logger.h"
@@ -81,6 +82,7 @@ bool NcnnDetector::loadNet(ncnn::Net& net, const char* paramPath, const char* bi
     }
     if (net.load_param(paramPath) != 0 || !loadWeightsWhole(net, binPath)) {
         LOGE("Could not read the model files %s and %s", paramPath, binPath);
+        appendNativeError("cannot read " + paramPath + " / " + binPath);
         net.clear();
         return false;
     }
@@ -93,11 +95,17 @@ bool NcnnDetector::runOnce(ncnn::Net& net, const ncnn::Mat& input, ncnn::Mat& ou
 }
 
 bool NcnnDetector::probeOutput(ncnn::Net& net, const ModelProfile& declared) {
+    // The size the model says it reads is tried first. It is only a hint, though: a model description
+    // written for an older export can be wrong, so the usual sizes are tried after it instead of
+    // giving up on the model.
     std::vector<int> sizes;
     if (declared.inputSize > 0) {
         sizes.push_back(declared.inputSize);
-    } else {
-        sizes.assign(std::begin(kProbeInputSizes), std::end(kProbeInputSizes));
+    }
+    for (const int size : kProbeInputSizes) {
+        if (size != declared.inputSize) {
+            sizes.push_back(size);
+        }
     }
 
     // A model exported with a fixed shape only accepts its own input size, so the first size that
@@ -113,6 +121,7 @@ bool NcnnDetector::probeOutput(ncnn::Net& net, const ModelProfile& declared) {
         }
     }
     LOGE("The model did not produce a readable detection tensor");
+    appendNativeError("model gives no readable detection output at 320/416/640 px");
     return false;
 }
 

@@ -1,3 +1,4 @@
+#include "core/native_error.h"
 #include <jni.h>
 #include <android/hardware_buffer.h>
 #include <android/hardware_buffer_jni.h>
@@ -348,8 +349,10 @@ JNIEXPORT jboolean JNICALL
 Java_com_aimbuddy_NativeBridge_loadModelFiles(JNIEnv* env, jclass /* clazz */, jint format, jstring modelPath,
                                               jstring weightsPath, jstring roles, jboolean endToEnd, jint inputSize) {
     std::lock_guard<std::mutex> lock(g_loadMutex);
+    aimbuddy::clearNativeError();
     if (g_pipeline.isRunning()) {
         LOGE("Cannot load a model while running");
+        aimbuddy::appendNativeError("a model was already running");
         return JNI_FALSE;
     }
     aimbuddy::ModelFiles files;
@@ -357,6 +360,7 @@ Java_com_aimbuddy_NativeBridge_loadModelFiles(JNIEnv* env, jclass /* clazz */, j
         // A load that fails leaves no model, whatever was loaded before.
         g_pipeline.unloadModel();
         g_modelLoaded = false;
+        aimbuddy::appendNativeError("the model files are missing or unreadable");
         return JNI_FALSE;
     }
 
@@ -370,6 +374,7 @@ Java_com_aimbuddy_NativeBridge_loadModelFiles(JNIEnv* env, jclass /* clazz */, j
     g_modelLoaded = g_pipeline.loadModel(files, profile);
     if (!g_modelLoaded) {
         LOGE("Failed to load the detection model");
+        aimbuddy::appendNativeError("the detector refused the model");
     }
     return g_modelLoaded ? JNI_TRUE : JNI_FALSE;
 }
@@ -382,6 +387,14 @@ Java_com_aimbuddy_NativeBridge_loadModelFiles(JNIEnv* env, jclass /* clazz */, j
  * and one with fixed shapes given another reads past its buffers. A TFLite model says its own size; give 0.
  * It uses a detector of its own, so it can run while the assist does; the one that finds targets is not touched.
  */
+/**
+ * @brief Why the last model load failed, in words; empty when it worked. Written to the app's log
+ * file, because native log lines cannot be read on a phone without root.
+ */
+JNIEXPORT jstring JNICALL Java_com_aimbuddy_NativeBridge_lastNativeError(JNIEnv* env, jclass /* clazz */) {
+    return env->NewStringUTF(aimbuddy::nativeError().c_str());
+}
+
 JNIEXPORT jint JNICALL Java_com_aimbuddy_NativeBridge_readModelInputSize(JNIEnv* env, jclass /* clazz */, jint format,
                                                                           jstring modelPath, jstring weightsPath,
                                                                           jint inputSize) {

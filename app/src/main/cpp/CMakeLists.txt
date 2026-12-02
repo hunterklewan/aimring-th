@@ -152,6 +152,7 @@ set(ESP_SOURCES
     pipeline/detection_pipeline.cpp
     overlay/target_overlay.cpp
     core/tracker.cpp
+    core/native_error.cpp
     core/detection_decoder.cpp
     core/aim_controller.cpp
     core/camera_motion.cpp

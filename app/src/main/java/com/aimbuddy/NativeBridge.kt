@@ -103,6 +103,9 @@ object NativeBridge {
     @JvmStatic
     external fun usesColourDetection(): Boolean
 
+    /** Why the last model load failed, in words; empty when it worked. */
+    external fun lastNativeError(): String
+
     /**
      * Tells native code the display's size and rotation, the size of the capture image, and the panel's size as it
      * was built. The display is shown on part of the panel when it was given another shape (`wm size`).
