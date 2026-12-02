@@ -41,6 +41,7 @@ class CaptureSession private constructor(
     private var reader: ImageReader? = null
     private var display: VirtualDisplay? = null
     private var hiddenMirror: HiddenPipeMirror? = null
+    private var frames = 0
     private var stopped = false
 
     /** Size of the images produced now. */
@@ -167,6 +168,10 @@ class CaptureSession private constructor(
                 if (buffer != null) {
                     try {
                         NativeBridge.onFrame(buffer, image.timestamp)
+                        frames++
+                        if (frames % 120 == 0) {
+                            appContext?.let { CrashLog.mark(it, "frames=$frames at ${imageSize.first}x${imageSize.second}") }
+                        }
                     } finally {
                         buffer.close()
                     }

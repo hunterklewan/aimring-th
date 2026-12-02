@@ -184,7 +184,9 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
             Log.e(TAG, "No model is installed")
             return false
         }
-        return NativeBridge.loadModel(model.files, ModelProfileSpec.readFor(model.files.modelPath))
+        val ok = NativeBridge.loadModel(model.files, ModelProfileSpec.readFor(model.files.modelPath))
+        CrashLog.mark(this, "model=${model.files.modelPath.substringAfterLast('/')} loaded=$ok files=${model.files}")
+        return ok
     }
 
     /**
@@ -269,6 +271,7 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         NativeBridge.configureDisplay(shape.width, shape.height, captureWidth, captureHeight, shape.rotation, shape.panelWidth, shape.panelHeight)
         shown = shape
 
+        CrashLog.mark(this, "capture ready ${captureWidth}x$captureHeight")
         val mayTryGpu = GpuTrial.mayTryGpu(filesDir, BuildConfig.VERSION_CODE, GpuTrial.recentCrashTimesMs(this))
         if (!NativeBridge.start(GpuTrial.markFile(filesDir).path, mayTryGpu)) {
             throw IllegalStateException("The detector would not start")
@@ -281,6 +284,7 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         val streamerWas = streamerMode
         streamerMode = NativeBridge.settingsSnapshot().lineSequence().any { it.trim() == "streamerMode=1" }
         controller.show(streamerMode)
+        CrashLog.mark(this, "overlay shown streamer=$streamerMode")
         if (streamerMode != streamerWas) {
             showForegroundNotification()   // changed since the file was written
         }
@@ -290,6 +294,7 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         }
 
         AssistState.set(AssistState.Phase.RUNNING)
+        CrashLog.mark(this, "state RUNNING, starting touch helper")
         startTouchHelper()
         mainHandler.postDelayed(touchWatch, TOUCH_WATCH_MS)
     }

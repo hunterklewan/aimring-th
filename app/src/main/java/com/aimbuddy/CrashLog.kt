@@ -72,9 +72,21 @@ object CrashLog {
         ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
     }.getOrNull()
 
+    private const val MAX_BYTES = 120_000L
+
     /** Adds a line to the log. [truncate] deletes the old file and starts a fresh one. */
     fun mark(ctx: Context, what: String, truncate: Boolean = false) {
-        if (truncate) {
+        var fresh = truncate
+        if (!fresh) {
+            // Kept across runs, so a run can still be read after the app was opened again; only a
+            // file that has grown too big is replaced.
+            val current = uri ?: find(ctx)
+            val size = current?.let { u ->
+                runCatching { ctx.contentResolver.openFileDescriptor(u, "r")?.use { it.statSize } }.getOrNull()
+            } ?: 0L
+            if (size > MAX_BYTES) fresh = true
+        }
+        if (fresh) {
             val old = uri ?: find(ctx)
             if (old != null) runCatching { ctx.contentResolver.delete(old, null, null) }
             uri = null
