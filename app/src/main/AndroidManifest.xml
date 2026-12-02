@@ -7,6 +7,8 @@
     <!-- Foreground service for screen capture -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <!-- อัดจอผ่าน Shizuku: ไม่มีสิทธิ์ mediaProjection จึงใช้ชนิด dataSync แทน -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
 
     <!-- Android 13+: lets the notification with the Stop button be shown -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -76,7 +78,7 @@
             android:name=".AssistService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection|dataSync" />
 
         <!-- Tries a model the player imports, in a process of its own: a model that crashes the native code ends only that process. -->
         <service

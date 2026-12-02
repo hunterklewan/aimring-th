@@ -49,6 +49,9 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
     private var displayManager: DisplayManager? = null
     private var shown = DisplayShape(0, 0, 0, 0, 0)
 
+    /** True when the screen is mirrored by the shell side through Shizuku, so no capture grant exists. */
+    private var shizukuMirror = false
+
     /** Between the start and the end of a run; false once [shutdown] has begun. */
     private var running = false
 
@@ -122,6 +125,8 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
         val resultData = intent.getParcelableExtraCompat<Intent>(EXTRA_RESULT_DATA)
         val hiddenOnly = intent.getBooleanExtra(EXTRA_HIDDEN_ONLY, false)
+        // Decided before the foreground notification, because its type must match how the screen is mirrored.
+        shizukuMirror = hiddenOnly || hiddenCaptureWanted()
         if (resultData == null && !hiddenOnly) {
             fail(AssistState.Failure.CAPTURE_DENIED, "Screen capture was not allowed")
             return
@@ -205,6 +210,11 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
             }
         }
 
+        // Falling back to the capture permission: the foreground service type has to say so.
+        if (shizukuMirror) {
+            shizukuMirror = false
+            showForegroundNotification()
+        }
         val projectionManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val projection = projectionManager.getMediaProjection(resultCode, resultData)
             ?: throw IllegalStateException("The system did not give out a screen capture")
@@ -469,7 +479,14 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
             .addAction(0, getString(R.string.notification_menu), menu)
             .addAction(0, getString(R.string.notification_stop), stop)
             .build()
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+        // The mediaProjection type is only allowed once the player granted capture; the hidden
+        // Shizuku mirror has no such grant, so it uses dataSync instead and the system accepts it.
+        val type = if (shizukuMirror) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
     }
 
     companion object {
