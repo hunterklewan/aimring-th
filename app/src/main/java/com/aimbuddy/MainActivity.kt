@@ -152,6 +152,12 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         CrashLog.install(this)
         CrashLog.mark(this, "boot versionCode=${BuildConfig.VERSION_CODE}", truncate = true)
+        // Written to the same log, so a mirror that will not start can be read from a terminal.
+        Thread {
+            runCatching {
+                if (HiddenCapture.available(this)) CrashLog.mark(this, "mirror diag: ${HiddenCapture.diagnose(this)}")
+            }
+        }.start()
         // This Thai fork opens in Thai on a fresh install; the language row can still change it.
         if (AppCompatDelegate.getApplicationLocales().isEmpty) {
             AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("th"))
@@ -462,8 +468,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestScreenCapture() {
         // ผู้ใช้เปิด «อัดจอผ่าน Shizuku» ไว้และ Shizuku พร้อม: ไม่ต้องขอสิทธิ์อัดจอเลย
-        val hiddenOn = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getString(KEY_HIDDEN_CAPTURE, null)?.let { it == "1" } ?: true
+        // Only when the hidden mirror has really worked on this phone before; otherwise the player is
+        // asked for the capture permission as usual, which always works.
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val hiddenOn = prefs.getString(KEY_HIDDEN_CAPTURE, null) == "1" &&
+            prefs.getBoolean("hiddenMirrorOk", false)
         if (hiddenOn && HiddenCapture.available(this)) {
             Log.i(TAG, "Starting with the Shizuku mirror: no capture permission asked")
             AssistService.startHidden(this)

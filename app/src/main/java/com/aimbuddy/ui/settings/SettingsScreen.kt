@@ -349,7 +349,7 @@ private fun PerformanceGroup(settings: SettingsView, actions: SettingsActions) {
             SwitchRow(
                 title = stringResource(R.string.s_hidden_capture),
                 subtitle = stringResource(R.string.s_hidden_capture_short),
-                checked = settings.bool(com.aimbuddy.KEY_HIDDEN_CAPTURE, true),
+                checked = settings.bool(com.aimbuddy.KEY_HIDDEN_CAPTURE, false),
                 onCheckedChange = { actions.set(com.aimbuddy.KEY_HIDDEN_CAPTURE, if (it) "1" else "0") },
             )
         }

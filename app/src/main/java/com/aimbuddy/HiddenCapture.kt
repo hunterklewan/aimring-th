@@ -54,25 +54,46 @@ object HiddenCapture {
     fun connect(ctx: Context): String {
         if (binder != null) return ""
         if (!available(ctx)) return "Shizuku is not running or AimRing TH is not allowed"
-        return try {
-            val latch = CountDownLatch(1)
-            holder.set(latch)
-            val a = Shizuku.UserServiceArgs(ComponentName(ctx, HiddenCaptureService::class.java))
-                .daemon(false)
-                .processNameSuffix("hidden")
-                .debuggable(false)
-                .version(SERVICE_VERSION)
-            args = a
-            Shizuku.bindUserService(a, connection)
-            bound = true
-            if (!latch.await(5, TimeUnit.SECONDS) || binder == null) {
-                "the shell side did not answer"
-            } else ""
-        } catch (t: Throwable) {
-            Log.w(TAG, "bind failed: ${t.message}")
-            t.message ?: t.toString()
-        }
+        return bind(ctx, "hidden") ?: "the shell side did not answer"
     }
+
+    /**
+     * One bind attempt. Returns null on success, else the reason. The first start of a shell process
+     * has to load classes from a large APK, so the wait is generous.
+     */
+    private fun bind(ctx: Context, suffix: String): String? = try {
+        val latch = CountDownLatch(1)
+        holder.set(latch)
+        val a = Shizuku.UserServiceArgs(ComponentName(ctx, HiddenCaptureService::class.java))
+            .daemon(false)
+            .processNameSuffix(suffix)
+            .debuggable(false)
+            .version(SERVICE_VERSION)
+        args = a
+        Shizuku.bindUserService(a, connection)
+        bound = true
+        if (latch.await(20, TimeUnit.SECONDS) && binder != null) null else "the shell side did not answer"
+    } catch (t: Throwable) {
+        Log.w(TAG, "bind failed: ${t.message}")
+        t.message ?: t.toString()
+    }
+
+    /** A few lines about Shizuku and the shell side, written to the log so a failure can be read. */
+    fun diagnose(ctx: Context): String = runCatching {
+        val sb = StringBuilder()
+        sb.append("shizukuVersion=").append(runCatching { Shizuku.getVersion() }.getOrElse { -1 })
+        sb.append(" preV11=").append(runCatching { Shizuku.isPreV11() }.getOrElse { true })
+        sb.append(" perm=").append(runCatching { Shizuku.checkSelfPermission() }.getOrElse { -1 })
+        if (!available(ctx)) {
+            sb.append(" -> Shizuku not usable")
+            return sb.toString()
+        }
+        val started = System.currentTimeMillis()
+        val why = connect(ctx)
+        sb.append(" bind=").append(if (why.isEmpty()) "ok" else why)
+        sb.append(" in ").append(System.currentTimeMillis() - started).append("ms")
+        sb.toString()
+    }.getOrElse { "diag failed: ${it.message}" }
 
     /** Starts (or restarts) the mirror into [surface]. Empty string = started. */
     fun start(ctx: Context, surface: Surface, width: Int, height: Int): String {

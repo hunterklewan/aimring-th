@@ -187,10 +187,15 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         return NativeBridge.loadModel(model.files, ModelProfileSpec.readFor(model.files.modelPath))
     }
 
-    /** อัดจอผ่าน Shizuku (ค่าเริ่มต้นเปิด); ถ้าใช้ไม่ได้จะถอยไปขอสิทธิ์ตามเดิม */
+    /**
+     * True when the hidden Shizuku mirror should be tried: the switch is on, Shizuku is usable, and a
+     * mirror really worked before on this phone. A user service cannot be started on some phones
+     * (Transsion with Shizuku 13.6.0), so the mirror is only trusted after it has actually run once.
+     */
     private fun hiddenCaptureWanted(): Boolean {
-        val v = getSharedPreferences("aimbuddy_prefs", Context.MODE_PRIVATE).getString(KEY_HIDDEN_CAPTURE, null)
-        return (if (v == null) true else v == "1") && HiddenCapture.available(this)
+        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val on = prefs.getString(KEY_HIDDEN_CAPTURE, null) == "1"
+        return on && prefs.getBoolean(KEY_MIRROR_OK, false) && HiddenCapture.available(this)
     }
 
     private fun beginCapture(resultCode: Int, resultData: Intent) {
@@ -208,11 +213,16 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
             }.getOrElse { e ->
                 Log.w(TAG, "shell mirror unavailable, asking for capture permission: ${e.message}")
                 CrashLog.mark(this, "mirror failed: ${e.message}")
+                // Remember that this phone cannot do it, so the next Start asks for the capture permission.
+                getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean(KEY_MIRROR_OK, false).apply()
                 null
             }
             if (hidden != null) {
                 Log.i(TAG, "Capturing through Shizuku: no permission needed")
                 CrashLog.mark(this, "mirror: shizuku (no permission)")
+                getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean(KEY_MIRROR_OK, true).apply()
                 capture = hidden
                 runWithSession(hidden, shape)
                 return
@@ -500,6 +510,12 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         private const val CHANNEL_ID = "aimbuddy_assist"
         private const val NOTIFICATION_ID = 12345
         private const val SETTINGS_FILE = "settings.cfg"
+
+        /** Same file the settings screen writes; only these two mirror keys are read here. */
+        private const val PREFS = "aimbuddy_prefs"
+
+        /** Set once a hidden mirror really started, so an unsupported phone asks for the permission instead. */
+        private const val KEY_MIRROR_OK = "hiddenMirrorOk"
 
         /** How often the touch helper is asked for, and how many times it is started again before the player is told. */
         private const val TOUCH_WATCH_MS = 500L
