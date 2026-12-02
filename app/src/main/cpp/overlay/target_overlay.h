@@ -8,13 +8,12 @@
 
 namespace aimbuddy {
 
-/// How targets are outlined. Every field is a player-facing choice.
+/// How targets are ringed. Every field is a player-facing choice.
 struct TargetStyle {
-    ImU32 color = IM_COL32(255, 200, 0, 255);  ///< Outline colour; its alpha is the base opacity.
-    float thickness = 2.0f;                    ///< Outline width in pixels.
-    float gap = 12.0f;                         ///< Space between the target and its outline, so the outline never covers the target.
-    bool cornerBrackets = true;                ///< Draw only the corners: less clutter on small targets, and less for the detector to see.
-    bool showScore = false;                    ///< Print the detector's confidence above the box.
+    ImU32 color = IM_COL32(255, 200, 0, 255);  ///< Ring colour; its alpha is the base opacity.
+    float thickness = 2.0f;                    ///< Ring width in pixels.
+    float gap = 12.0f;                         ///< Space between the target and its ring, so the ring never covers the target.
+    bool showScore = false;                    ///< Print the detector's confidence above the ring.
     bool showAimPoint = true;                  ///< Mark the spot the assist steers towards.
     AimZone aimZone = AimZone::kHead;
     int lockedTrackId = -1;                    ///< The target the assist is following; drawn stronger.
@@ -26,9 +25,10 @@ struct TargetStyle {
  *
  * Highlights are drawn with a thin dark halo under the coloured line, so they stay visible on any
  * background and for any kind of colour vision. The overlay is part of the screen the detector
- * captures, and a full outline close to a target changed the model's confidence in it by about a
- * quarter on average (measured on frames of a free shooter), which makes boxes come and go. So the
- * default is corner brackets a good way off the target, which moved it by a third of that.
+ * captures, and the original AimBuddy measured that a full outline close to a target changed the
+ * model's confidence in it by about a quarter, which made boxes come and go; its corner brackets,
+ * a good way off the target, moved it by about a third of that. This fork draws a round ring, which
+ * is easier to see than brackets but may cost a little of that confidence back.
  */
 class TargetOverlay {
 public:

@@ -211,7 +211,7 @@ void Settings::clamp() {
     anchorRadius = clampTo(anchorRadius, 50.0f, 500.0f);
     anchorOpacity = clampTo(anchorOpacity, 0.1f, 1.0f);
     touchBackend = std::clamp(touchBackend, 0, 2);
-    language = std::clamp(language, 0, 2);
+    language = std::clamp(language, 0, 3);
 }
 
 Settings Settings::resetKeepingLanguage() const {

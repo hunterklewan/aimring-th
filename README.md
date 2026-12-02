@@ -1,4 +1,4 @@
-<h1 align="center">AimBuddy</h1>
+<h1 align="center">AimRing TH</h1>
 
 <p align="center">
   On-device computer vision and control for aiming in touchscreen 3D shooters.<br>
@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/1337Xcode/AimBuddy/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/1337Xcode/AimBuddy?include_prereleases&label=release"></a>
+  <a href="https://github.com/hunterklewan/aimring-th/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/hunterklewan/aimring-th?include_prereleases&label=release"></a>
   <img alt="Android 11 or newer, arm64" src="https://img.shields.io/badge/android-11%2B%20%C2%B7%20arm64-3ddc84">
   <a href="LICENSE"><img alt="License: AimBuddy Community Free Use" src="https://img.shields.io/badge/license-Community%20Free%20Use-blue"></a>
 </p>
@@ -23,6 +23,10 @@
 
 AimBuddy is built for players with low vision or motor impairments, for whom fast, precise aiming on a touchscreen is the barrier. It reads the game's picture, finds people in it with a neural network (or, as an experiment, by the colour of the outline a game draws round them), draws marks over them, and, once the player switches steering on, drags one extra finger across the screen to turn the camera toward the nearest one. The player's own fingers keep working at the same time.
 
+> **AimRing TH** is an unofficial Thai-localised fork of AimBuddy. **Based on AimBuddy** by 1337Xcode and contributors: https://github.com/1337Xcode/AimBuddy. It is not endorsed by the original authors. อ่านรายละเอียดภาษาไทยได้ที่ [README.th.md](README.th.md).
+>
+> Changes in this fork: the whole app and in-game menu are in Thai (Thai is the default language), targets are marked with round rings instead of corner brackets, the launcher icon is a new target ring, and the app is renamed **AimRing TH** with applicationId `com.aimring.th`. See [NOTICE.md](NOTICE.md). The technical text below is inherited from AimBuddy and still uses the original project name.
+
 Everything runs on the phone. The app's only network use is the model store and the update check, both on GitHub. Free and open source.
 
 | | |
@@ -31,7 +35,7 @@ Everything runs on the phone. The app's only network use is the model store and 
 | Sees with | An NCNN model on the CPU or through Vulkan, a TFLite model through LiteRT on the CPU or the GPU, or an experimental colour matcher that needs no model |
 | Aims with | A feedback controller that measures the game's camera while it aims |
 | Touches with | One extra finger added to the real touchscreen by a helper that Shizuku or root starts |
-| Draws with | Dear ImGui in a `TextureView`: corner marks, an aim point, two fields of view, readouts |
+| Draws with | Dear ImGui in a `TextureView`: round target rings, an aim point, two fields of view, readouts |
 | Built from | Kotlin and Jetpack Compose for the app, C++17 for detection, tracking and control |
 
 ## What is technically different
@@ -42,7 +46,7 @@ Everything runs on the phone. The app's only network use is the model store and 
 | [Reading the camera from video](#steering-the-camera) | Phase correlation on a 64 by 64 picture, with the game's fixed interface, AimBuddy's own marks and detected enemies left out |
 | [A second finger on a screen Android will not share](#touch-helper) | The helper takes over the real touchscreen and merges it with the extra finger into one virtual copy |
 | [Detection on a phone that is running the game](#detection) | The newest frame wins, the GPU is used only when it is clearly faster and gives the CPU's answer, detection eases off when the phone is hot |
-| [Marks that stay out of the detector's way](#target-marks) | Corner brackets a little off the target, because the overlay is part of the picture the model reads |
+| [Marks that stay out of the detector's way](#target-marks) | Round rings a little off the target, because the overlay is part of the picture the model reads |
 | [An overlay that works under Android's rules](#target-marks) | A `TextureView` window kept under the 0.8 opacity limit, and a streamer mode that draws nothing over the game |
 | [Updates it can check](#models-and-updates) | Models and app updates are checked for size, SHA-256, package, version and signing certificate before they are used |
 
@@ -272,7 +276,7 @@ The overlay is a window of marks over the game: where the people are, what the c
 
 | Mark | What it shows |
 |---|---|
-| Corner brackets | One set for each target, in the box colour, with a dark halo so they read on any background. The target being followed is drawn 1.6 times thicker |
+| Round rings | One ring for each target, in the box colour, with a dark halo so it reads on any background. The target being followed is drawn 1.6 times thicker |
 | Confidence label | The detector's score for the target, smoothed over its sightings |
 | Aim point | A small diamond on the point the controller steers toward |
 | Blue square | The area the detector reads, drawn just outside it so the outline is never part of what the detector sees |
@@ -285,9 +289,9 @@ The overlay is a window of marks over the game: where the people are, what the c
 The marks are placed with the same tracker the aim uses. Targets are projected 20 ms ahead of now, so a mark lands where the target will be when the frame reaches the glass. A new target is drawn from its third sighting on, or at once when the detector is at least 90% sure, so a box reported for a single frame is never shown. A target that goes unseen for a moment keeps moving along its path and fades, so a mark does not blink because of one missed detection. Boxes the aim controller has given up on as decoys are not drawn.
 
 <details>
-<summary>Why the marks are corner brackets</summary>
+<summary>Why the marks are round rings</summary>
 
-The overlay is part of the screen that the app captures, so the detector sees the marks that AimBuddy draws on its own targets. On five frames of a free shooter (Xonotic), a full outline close to a target moved the model's confidence in it by 0.28 on average and made it lose one target in five, about twice as much as shifting the picture by a pixel does. Corner brackets a good way off the target moved it by 0.09 to 0.13 and lost none, so that is how targets are marked. The sample is small (ten boxes) and was measured offline with the app's own model, not on a phone in a match. A debug build can write the picture the detector reads, which is how the overlay's presence in it was confirmed.
+This fork draws a round ring around each target. The original AimBuddy drew corner brackets, and measured on five frames of a free shooter (Xonotic) that a full outline close to a target moved the model's confidence by 0.28 on average and lost one target in five, while brackets a good way off moved it by 0.09 to 0.13 and lost none. A round ring sits between the two: it is easier for a player to see than brackets, but because the overlay is part of the captured picture it can cost a little detector confidence. The sample was small and measured offline, not on a phone in a match. Test on your own game, and use streamer mode when the cleanest possible picture matters.
 
 </details>
 
@@ -552,10 +556,10 @@ Each change below was measured when it was made, and the figures are in the [cha
 
 ## Install
 
-1. Download `AimBuddy-v<version>.apk` from [Releases](https://github.com/1337Xcode/AimBuddy/releases) and open it. The `-debug` file beside it is a debuggable build for testing and bug reports; you do not need it. The app installs over 0.3.0-beta.2 and later without uninstalling. If Android says the package conflicts with an existing one, uninstall the old copy once and install again, see [Troubleshooting](docs/Troubleshooting.md).
-2. Open AimBuddy. It opens on the Models page: tap Get on AimBuddy General, or import a model of your own. The app carries no model, so this comes first.
+1. Download `AimRing-TH-<version>.apk` from [Releases](https://github.com/hunterklewan/aimring-th/releases) and open it. The `-debug` file beside it is a debuggable build for testing. This fork uses the package `com.aimring.th`, so it installs beside the original AimBuddy.
+2. Open AimRing TH. It opens on the Models page: tap Get on AimBuddy General, or import a model of your own. The app carries no model, so this comes first.
 3. When it asks, allow display over other apps, notifications and screen capture.
-4. To let AimBuddy steer the camera, give it touch access with [Shizuku](docs/ShizukuSetup.md) (no root needed) or with root, and check it with Test touch access on the Touch access screen. Without either, AimBuddy still outlines people.
+4. To let AimRing TH steer the camera, give it touch access with [Shizuku](docs/ShizukuSetup.md) (no root needed) or with root, and check it with Test touch access on the Touch access screen. Without either, AimRing TH still draws rings round people.
 5. Press Start, then switch to your game. Switch steering on from the second tab of the in-game menu once you are in the game.
 
 Releases before 0.3.5-beta.1 cannot update themselves, so install that one by hand; later ones arrive in the app.
@@ -576,7 +580,7 @@ sh app/src/test/native/bench/run.sh     # the benchmarks above
 - `training/tests` holds tests of the training pipeline's dataset split and of the labelling rules of the universal model's pipeline (`training/universal`).
 - Debug builds include a stand-in first-person game with a known camera response, used to run the whole loop on an emulator.
 
-Each build generates its own launcher icon from a random seed; `-Paimbuddy.iconSeed=<number>` repeats one. Releases are described in [docs/Releasing.md](docs/Releasing.md).
+The launcher icon is a target ring on deep navy, stored as three PNG layers in `app/src/main/res/drawable-nodpi`. Releases are described in [docs/Releasing.md](docs/Releasing.md).
 
 ## Documentation
 
@@ -595,14 +599,16 @@ Each build generates its own launcher icon from a random seed; `-Paimbuddy.iconS
 
 ## Credits
 
+**AimRing TH is based on AimBuddy** by 1337Xcode and the AimBuddy contributors: https://github.com/1337Xcode/AimBuddy. The Thai translation, round target rings, new icon and rename were made for this unofficial fork; see [NOTICE.md](NOTICE.md).
+
 [NCNN](https://github.com/Tencent/ncnn) and [LiteRT](https://ai.google.dev/edge/litert) run the models and [Dear ImGui](https://github.com/ocornut/imgui) draws the in-game menu. [Shizuku](https://github.com/RikkaApps/Shizuku) provides touch access without root. The app is built with Jetpack Compose and the Geist font. The detection models are made with [Ultralytics](https://github.com/ultralytics/ultralytics) YOLO. AimBuddy General learned from video labelled by sunxds, a model from [sunone_aimbot](https://github.com/SunOner/sunone_aimbot) by SunOner, and from the CS:GO, Apex Legends, Halo Infinite and Far Cry 6 sets of [Roboflow 100](https://universe.roboflow.com/roboflow-100) (CC BY 4.0); [docs/Training.md](docs/Training.md#aimbuddy-general-one-model-for-every-shooter) lists every source. The full list, with licenses, is under Settings, About, Open source notices.
 
 ## License
 
-AimBuddy is released under the AimBuddy Community Free Use License v1.0. In short: use it, change it and share it freely; do not sell it; anything you build from it stays free under the same terms and says "Based on AimBuddy" with a link here. See [LICENSE](LICENSE) for the full terms.
+AimRing TH is a fork of AimBuddy and is released under the same AimBuddy Community Free Use License v1.0. In short: use it, change it and share it freely; do not sell it; anything you build from it stays free under the same terms and says "Based on AimBuddy" with a link to the original. See [LICENSE](LICENSE) for the full terms and [NOTICE.md](NOTICE.md) for the attribution and the list of changes.
 
 AimBuddy General, the detection model the store offers, is trained with Ultralytics YOLO26 and is licensed under AGPL-3.0.
 
 ## Legal notice
 
-AimBuddy helps with aiming. Use it only where local law, the game's rules and the platform's terms allow it. Some games forbid help with aiming in online play, and using it there can get an account banned. You are responsible for how you use it.
+AimRing TH helps with aiming. Use it only where local law, the game's rules and the platform's terms allow it. Some games forbid help with aiming in online play, and using it there can get an account banned. You are responsible for how you use it.

@@ -72,7 +72,7 @@ struct Settings {
     // --- App ---
     int touchBackend = static_cast<int>(TouchBackend::kAuto);
     bool streamerMode = false;            ///< Hide the overlay from screenshots and recordings.
-    int language = 0;                     ///< 0 English, 1 Chinese, 2 Russian.
+    int language = 3;                     ///< 0 English, 1 Chinese, 2 Russian, 3 Thai.
 
     /// Brings every value into its allowed range.
     void clamp();

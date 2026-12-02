@@ -1,10 +1,10 @@
 /**
  * i18n.h - The words of the overlay menu in every language it speaks.
  *
- * To add a language: add it to Language, give it a name in LanguageName(), and add a column to
- * kTranslations. A missing entry shows the English one, so a half finished translation is still
- * readable. If the language needs glyphs the menu's fonts do not have, add a font that does in
- * renderer/imgui_menu.cpp (loadFonts).
+ * To add a language: add it to Language, give it a name in LanguageName(), and add its column to
+ * kTranslations (or, as Thai does, a table of its own like kThai below). A missing entry shows the
+ * English one, so a half finished translation is still readable. If the language needs glyphs the
+ * menu's fonts do not have, add a font that does in renderer/imgui_menu.cpp (loadFonts).
  *
  * Source files are UTF-8, so the translations are written as they read.
  */
@@ -12,6 +12,7 @@
 #define AIMBUDDY_I18N_H
 
 #include <atomic>
+#include <cstddef>
 
 // AIMBUDDY_VERSION is injected by the Gradle CMake configuration (see app/build.gradle).
 // The fallback keeps standalone IDE indexing happy.
@@ -25,7 +26,8 @@ enum class Language : int {
     English = 0,
     Chinese = 1,
     Russian = 2,
-    Count = 3,
+    Thai = 3,
+    Count = 4,
 };
 
 inline std::atomic<int> g_currentLanguage{static_cast<int>(Language::English)};
@@ -43,6 +45,7 @@ inline const char* LanguageName(int language) {
     switch (static_cast<Language>(language)) {
         case Language::Chinese: return "中文";
         case Language::Russian: return "Русский";
+        case Language::Thai: return "ไทย";
         default: return "English";
     }
 }
@@ -154,13 +157,13 @@ enum class Key : int {
 
 // Rows are keys, columns are languages: kTranslations[key][language].
 inline const char* kTranslations[static_cast<int>(Key::Count)][static_cast<int>(Language::Count)] = {
-    // English | 中文 | Русский
-    /* AppTitle */             {"AimBuddy v" AIMBUDDY_VERSION, "AimBuddy v" AIMBUDDY_VERSION, "AimBuddy v" AIMBUDDY_VERSION},
+    // English | 中文 | Русский. Thai lives in kThai below, keyed in the same order.
+    /* AppTitle */             {"AimRing TH v" AIMBUDDY_VERSION, "AimRing TH v" AIMBUDDY_VERSION, "AimRing TH v" AIMBUDDY_VERSION},
     /* TabVisuals */           {"Visuals", "视觉", "Визуал"},
     /* TabAim */               {"Aim assist", "瞄准辅助", "Помощь"},
     /* TabInfo */              {"Info", "信息", "Инфо"},
     /* Close */                {"Close", "关闭", "Закрыть"},
-    /* StopService */          {"Stop AimBuddy", "停止 AimBuddy", "Остановить AimBuddy"},
+    /* StopService */          {"Stop AimRing TH", "停止 AimRing TH", "Остановить AimRing TH"},
 
     /* ShowLabels */           {"Confidence labels", "置信度标签", "Метки уверенности"},
     /* ShowSnapLine */         {"Line to nearest target", "指向最近目标的连线", "Линия к ближайшей цели"},
@@ -221,9 +224,9 @@ inline const char* kTranslations[static_cast<int>(Key::Count)][static_cast<int>(
     /* ResponseDelay */        {"Response delay", "响应延迟", "Задержка отклика"},
     /* InvertVertical */       {"Invert vertical", "反转垂直方向", "Инвертировать вертикаль"},
     /* TouchAreaTitle */       {"Touch area", "触控区域", "Зона касания"},
-    /* TouchAreaHint */        {"AimBuddy's finger touches the screen inside this circle. Keep the circle on an empty part of the screen that you swipe to look around. Over a button such as fire or scope, the finger presses it, and the gun fires by itself.",
-                                "AimBuddy 的手指在这个圆圈内触摸屏幕。请把圆圈放在你滑动转视角的空白区域。如果圆圈盖住开火或开镜等按钮，手指会按下它，枪就会自己开火。",
-                                "Палец AimBuddy касается экрана внутри этого круга. Держите круг на пустом месте экрана, где вы проводите пальцем, чтобы осмотреться. Над кнопкой, например огня или прицела, палец нажимает её, и оружие стреляет само."},
+    /* TouchAreaHint */        {"AimRing TH's finger touches the screen inside this circle. Keep the circle on an empty part of the screen that you swipe to look around. Over a button such as fire or scope, the finger presses it, and the gun fires by itself.",
+                                "AimRing TH 的手指在这个圆圈内触摸屏幕。请把圆圈放在你滑动转视角的空白区域。如果圆圈盖住开火或开镜等按钮，手指会按下它，枪就会自己开火。",
+                                "Палец AimRing TH касается экрана внутри этого круга. Держите круг на пустом месте экрана, где вы проводите пальцем, чтобы осмотреться. Над кнопкой, например огня или прицела, палец нажимает её, и оружие стреляет само."},
     /* AnchorX */              {"Position across", "水平位置", "Позиция по горизонтали"},
     /* AnchorY */              {"Position down", "垂直位置", "Позиция по вертикали"},
     /* AnchorSize */           {"Size", "大小", "Размер"},
@@ -252,7 +255,7 @@ inline const char* kTranslations[static_cast<int>(Key::Count)][static_cast<int>(
     /* ColourTolerance */      {"Colour tolerance", "颜色容差", "Допуск цвета"},
     /* ColourMinHeight */      {"Smallest target", "最小目标", "Наименьшая цель"},
 
-    /* InfoTitle */            {"AimBuddy (open source)", "AimBuddy(开源)", "AimBuddy (открытый код)"},
+    /* InfoTitle */            {"AimRing TH (open source)", "AimRing TH(开源)", "AimRing TH (открытый код)"},
     /* InfoVersion */          {"Version: " AIMBUDDY_VERSION, "版本：" AIMBUDDY_VERSION, "Версия: " AIMBUDDY_VERSION},
     /* InfoOverlayFps */       {"Overlay frames per second", "悬浮层帧率", "Кадров оверлея в секунду"},
     /* InfoDetectionsPerSecond */ {"Detections per second", "每秒检测次数", "Обнаружений в секунду"},
@@ -266,6 +269,105 @@ inline const char* kTranslations[static_cast<int>(Key::Count)][static_cast<int>(
     /* ResetAllConfirm */      {"Tap again to reset", "再次点击以重置", "Нажмите ещё раз для сброса"},
 };
 
+// Thai, in the same order as Key. Kept as its own table because the three-column table above is
+// already indexed by Language, and a table per language keeps the added script easy to read.
+inline const char* kThai[] = {
+    /* AppTitle */             "AimRing TH v" AIMBUDDY_VERSION,
+    /* TabVisuals */           "ภาพ",
+    /* TabAim */               "ช่วยเล็ง",
+    /* TabInfo */              "ข้อมูล",
+    /* Close */                "ปิด",
+    /* StopService */          "หยุด AimRing TH",
+    /* ShowLabels */           "ป้ายความมั่นใจ",
+    /* ShowSnapLine */         "เส้นไปยังเป้าใกล้สุด",
+    /* SnapLineFrom */         "เส้นเริ่มที่",
+    /* SnapLineCrosshair */    "เป้าเล็ง",
+    /* SnapLineTop */          "ด้านบน",
+    /* SnapLineBottom */       "ด้านล่าง",
+    /* ShowAimPoint */         "จุดเล็ง",
+    /* ShowDetectionArea */    "กรอบพื้นที่ตรวจจับ",
+    /* ShowAimReach */         "วงกลมระยะเอื้อมถึง",
+    /* ShowCount */            "จำนวนเป้า",
+    /* ShowPerformance */      "ค่าประสิทธิภาพ",
+    /* BoxColor */             "สีเป้า",
+    /* BoxThickness */         "ความหนาเส้นเป้า",
+    /* Confidence */           "ความมั่นใจการตรวจจับ",
+    /* DetectionZone */        "พื้นที่ตรวจจับ",
+    /* ShowAnchor */           "แสดงพื้นที่แตะ",
+    /* AnchorOpacity */        "ความโปร่งใสพื้นที่แตะ",
+    /* StreamerMode */         "โหมดสตรีมเมอร์",
+    /* StreamerModeHint */     "ไม่วาดสิ่งใดทับเกม และปุ่มจะล่องหน เมนูจะไม่ติดไปในวิดีโอที่บันทึก: ในคลิปจะเห็นเป็นแผงสีดำตรงตำแหน่งเมนู",
+    /* Language */             "ภาษา",
+    /* AssistEnable */         "เปิดตัวช่วยเล็ง",
+    /* HelperOff */            "ตัวช่วยแตะ: ไม่ทำงาน",
+    /* HelperIdle */           "ตัวช่วยแตะ: พร้อม",
+    /* HelperWaiting */        "ยกนิ้วออกจากจอเพื่อเริ่ม",
+    /* HelperActive */         "ตัวช่วยแตะ: กำลังทำงาน",
+    /* ReasonNoTouchscreen */  "ไม่พบหน้าจอสัมผัส",
+    /* ReasonDenied */         "ไม่ได้รับอนุญาตให้อ่านหน้าจอสัมผัส",
+    /* ReasonVirtualDenied */  "สร้างหน้าจอสัมผัสเสมือนไม่ได้",
+    /* ReasonGrab */           "โปรแกรมอื่นยึดหน้าจอสัมผัสอยู่",
+    /* ReasonHeartbeat */      "ตัวช่วยแตะหยุดตอบสนอง",
+    /* ReasonEscape */         "หยุดด้วยปุ่มเสียง",
+    /* AimZone */              "เล็งที่",
+    /* ZoneHead */             "หัว",
+    /* ZoneChest */            "อก",
+    /* ZoneCentre */           "กลางลำตัว",
+    /* AimStrength */          "ความแรง",
+    /* AimRadius */            "ระยะเป้า",
+    /* AimPriority */          "เลือกเป้าจาก",
+    /* PriorityNearest */      "ใกล้เป้าเล็งที่สุด",
+    /* PriorityLargest */      "ใหญ่สุดบนจอ",
+    /* PriorityCertain */      "มั่นใจสุด",
+    /* AimAfterLanding */      "เมื่อเล็งถึงเป้า",
+    /* AfterKeepFollowing */   "ตามต่อ",
+    /* AfterOneCorrection */   "แก้ครั้งเดียว",
+    /* AimSwitching */         "การสลับเป้า",
+    /* SwitchSticky */         "ยึดเป้าเดิม",
+    /* SwitchBalanced */       "สมดุล",
+    /* SwitchQuick */          "ไว",
+    /* CalibrationTitle */     "ปรับเทียบเกม",
+    /* CalibrationHint */      "ค่าสองค่านี้บอกว่าเกมตอบสนองต่อนิ้วอย่างไร ค่าที่ผิดทำให้เป้าเล็งสวิงเลยเป้าหรือคืบคลานช้า",
+    /* CameraSensitivity */    "ความไวกล้อง",
+    /* ResponseDelay */        "ความหน่วงตอบสนอง",
+    /* InvertVertical */       "กลับแกนตั้ง",
+    /* TouchAreaTitle */       "พื้นที่แตะ",
+    /* TouchAreaHint */        "นิ้วของ AimRing TH แตะจอภายในวงกลมนี้ วางวงกลมไว้บริเวณว่างที่คุณใช้ปัดเพื่อหมุนมุมมอง ถ้าวงกลมทับปุ่มยิงหรือปุ่มสโคป นิ้วจะกดปุ่มนั้นและปืนจะยิงเอง",
+    /* AnchorX */              "ตำแหน่งแนวนอน",
+    /* AnchorY */              "ตำแหน่งแนวตั้ง",
+    /* AnchorSize */           "ขนาด",
+    /* ResetTouchArea */       "รีเซ็ตพื้นที่แตะ",
+    /* MoveTouchArea */        "ย้าย/ปรับขนาดบนจอ",
+    /* FineTune */             "ปรับละเอียด",
+    /* ZoneEditorHint */       "ลากวงกลมเพื่อย้าย ลากจุดเพื่อปรับขนาด",
+    /* Done */                 "เสร็จ",
+    /* NotInStreamerMode */    "ใช้ไม่ได้ในโหมดสตรีมเมอร์ เพราะโหมดนี้ไม่วาดอะไรทับเกม ปิดโหมดสตรีมเมอร์ก่อน",
+    /* DetectColour */         "ตรวจจับด้วยสี",
+    /* ColourNotLearned */     "ยังไม่ได้เรียนรู้สี",
+    /* ColourLearned */        "เรียนรู้สีแล้ว",
+    /* LearnColour */          "เรียนรู้สี",
+    /* LearnColourHint */      "กดปุ่ม แล้วแตะสีที่ต้องการภายในกรอบสีฟ้า เช่น เส้นขอบศัตรู เมนูจะปิดระหว่างเลือก",
+    /* PickTheColour */        "แตะสีภายในกรอบสีฟ้า",
+    /* Cancel */               "ยกเลิก",
+    /* LearnFound */           "เรียนรู้สีแล้ว",
+    /* LearnNotFound */        "ไม่พบสีสดใสตรงนั้น",
+    /* ColourTolerance */      "ความคลาดเคลื่อนสี",
+    /* ColourMinHeight */      "เป้าที่เล็กที่สุด",
+    /* InfoTitle */            "AimRing TH (โอเพนซอร์ส)",
+    /* InfoVersion */          "เวอร์ชัน: " AIMBUDDY_VERSION,
+    /* InfoOverlayFps */       "เฟรมโอเวอร์เลย์ต่อวินาที",
+    /* InfoDetectionsPerSecond */ "การตรวจจับต่อวินาที",
+    /* InfoDelay */            "ความหน่วงจากจอถึงผล",
+    /* InfoTargets */          "เป้าในมุมมอง",
+    /* InfoScreen */           "หน้าจอ",
+    /* InfoTip */              "เคล็ดลับ: เริ่มจากค่าเริ่มต้น แล้วปรับทีละอย่าง",
+    /* ResetAllSettings */     "รีเซ็ตการตั้งค่าทั้งหมด",
+    /* ResetAllConfirm */      "แตะอีกครั้งเพื่อรีเซ็ต",
+};
+
+static_assert(sizeof(kThai) / sizeof(kThai[0]) == static_cast<std::size_t>(Key::Count),
+              "kThai must have one entry for every i18n key");
+
 /// The text for a key in the current language; English when that language has none.
 inline const char* T(Key key) {
     int language = GetLanguage();
@@ -275,6 +377,13 @@ inline const char* T(Key key) {
     const int index = static_cast<int>(key);
     if (index < 0 || index >= static_cast<int>(Key::Count)) {
         return "";
+    }
+    if (language == static_cast<int>(Language::Thai)) {
+        const char* thai = kThai[index];
+        if (thai != nullptr && *thai != '\0') {
+            return thai;
+        }
+        return kTranslations[index][0];
     }
     const char* text = kTranslations[index][language];
     if (text == nullptr || *text == '\0') {

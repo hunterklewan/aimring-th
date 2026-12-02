@@ -2,9 +2,15 @@ package com.aimbuddy
 
 /** Where the project lives on GitHub: the page the app links to, and the place it updates itself and its models from. */
 object Project {
-    const val OWNER = "1337Xcode"
-    const val REPOSITORY = "AimBuddy"
+    // This fork lives here; the app checks this repository for models and updates.
+    const val OWNER = "hunterklewan"
+    const val REPOSITORY = "aimring-th"
     const val BRANCH = "master"
+
+    // The original project this fork is based on. Its licence requires a visible credit and a link.
+    const val ORIGINAL_OWNER = "1337Xcode"
+    const val ORIGINAL_REPOSITORY = "AimBuddy"
+    const val ORIGINAL_URL = "https://github.com/$ORIGINAL_OWNER/$ORIGINAL_REPOSITORY"
 
     const val URL = "https://github.com/$OWNER/$REPOSITORY"
     const val LICENSE_URL = "$URL/blob/$BRANCH/LICENSE"
