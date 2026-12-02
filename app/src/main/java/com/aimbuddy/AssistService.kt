@@ -173,6 +173,39 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         }
     }
 
+    /**
+     * Saves the next picture the detector works on to Download/aimring-frame.ppm (debug builds only,
+     * through DebugHooks by reflection), so the mirrored screen can be looked at from a terminal when
+     * nothing is detected.
+     */
+    private fun dumpFrameForDiagnosis() {
+        runCatching {
+            val hooks = Class.forName("com.aimbuddy.DebugHooks")
+            val file = File(filesDir, "aimring-frame.ppm")
+            hooks.getMethod("dumpFrame", String::class.java).invoke(null, file.path)
+            mainHandler.postDelayed({
+                runCatching {
+                    if (!file.exists() || file.length() < 100) {
+                        CrashLog.mark(this, "frame dump: nothing written")
+                        return@runCatching
+                    }
+                    val values = android.content.ContentValues().apply {
+                        put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "aimring-frame.ppm")
+                        put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/octet-stream")
+                        put(android.provider.MediaStore.Downloads.RELATIVE_PATH, "Download")
+                    }
+                    val uri = contentResolver.insert(
+                        android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+                    )
+                    uri?.let { u ->
+                        contentResolver.openOutputStream(u)?.use { out -> file.inputStream().use { it.copyTo(out) } }
+                    }
+                    CrashLog.mark(this, "frame dump: ${file.length()} bytes to Download/aimring-frame.ppm")
+                }
+            }, 1_500)
+        }.onFailure { CrashLog.mark(this, "frame dump failed: ${it.message}") }
+    }
+
     private fun loadSettingsAndModel(): Boolean {
         NativeBridge.loadSettings(File(filesDir, SETTINGS_FILE).path)
         if (NativeBridge.usesColourDetection()) {
@@ -300,6 +333,7 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
 
         AssistState.set(AssistState.Phase.RUNNING)
         CrashLog.mark(this, "state RUNNING, starting touch helper")
+        mainHandler.postDelayed({ dumpFrameForDiagnosis() }, 5_000)
         startTouchHelper()
         mainHandler.postDelayed(touchWatch, TOUCH_WATCH_MS)
     }

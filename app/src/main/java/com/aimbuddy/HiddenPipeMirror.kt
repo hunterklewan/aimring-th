@@ -37,6 +37,9 @@ internal class HiddenPipeMirror(
     private var thread: Thread? = null
     @Volatile private var running = false
     private var bitmap: Bitmap? = null
+    private var lumaSince = 0L
+    private var lumaSum = 0L
+    private var lumaCount = 0
 
     /** Starts the shell side and waits for its first frame. Throws when it will not come. */
     fun start(waitMs: Long = 9_000) {
@@ -117,12 +120,37 @@ internal class HiddenPipeMirror(
             val length = readInt(data)
             if (length != size) throw IllegalStateException("frame of $length bytes, wanted $size")
             data.readFully(bytes)
+            // Proves the picture is not black or garbled: one grey level per frame, sampled.
+            if (firstFrame.count > 0L) {
+                var sum = 0L
+                var count = 0
+                var i = 0
+                while (i < size) {
+                    sum += (bytes[i].toInt() and 0xFF)
+                    count++
+                    i += 4001
+                }
+                noteLuma(if (count > 0) (sum / count).toInt() else -1)
+            }
             pixels.rewind()
             frame.copyPixelsFromBuffer(pixels)
             draw(frame)
             if (firstFrame.count > 0) firstFrame.countDown()
         }
         errors.append(drain(process))
+    }
+
+    /** Writes the average grey level of the mirrored frames to the log about once a second. */
+    private fun noteLuma(value: Int) {
+        if (value < 0) return
+        lumaSum += value
+        lumaCount++
+        val now = System.currentTimeMillis()
+        if (now - lumaSince < 1_000 || lumaCount == 0) return
+        CrashLog.mark(context, "frame luma=${lumaSum / lumaCount} (0=black, 255=white)")
+        lumaSince = now
+        lumaSum = 0
+        lumaCount = 0
     }
 
     /** Draws one frame into the reader's surface, from which the detector reads. */
