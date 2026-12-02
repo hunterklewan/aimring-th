@@ -71,3 +71,18 @@ Then:
 - Adreno 840 crash was fixed by ncnn `20260526`; do not roll the prebuilt back. The app also keeps the GPU off after a crash ("GPU guard").
 - No usable touchscreen (emulators/cloud phones) → touch helper refuses; the diagnostics screen now names every input device and why it does not fit.
 - `values-th/strings.xml` must stay in sync with `values/strings.xml` key names or Android shows the English string — after every upgrade run the missing-key check in §3.
+
+## 7. Kaggle build (working setup, 2026-12-02)
+
+GitHub Actions is billing-locked, so there is a private Kaggle kernel instead:
+
+- Kernel: `autoscreenlineman/aimring-th-build` (python notebook that writes `build.sh` and runs it via subprocess — Kaggle script kernels only accept python/r/rmarkdown).
+- Local folder `~/aimring-build/`: `build.sh` + `push.js` (REST `POST /api/v1/kernels/push`, embeds `build.sh` and base64 of `~/micmask-kaggle/micmask-test.keystore` in the driver cell).
+- SDK packages: `platforms;android-35`, `build-tools;36.0.0`, `ndk;29.0.13113456`, `cmake;3.22.1`; build `./gradlew --no-daemon :app:assembleDebug`; then `zipalign -f 4` + `apksigner sign --ks aimring.keystore --ks-key-alias micmask` (store/key pass `micmasktest`).
+- Fetch the APK: `GET https://www.kaggle.com/api/v1/kernels/output?userName=autoscreenlineman&kernelSlug=aimring-th-build` → pick `files[].fileName == "AimRing-TH.apk"` → `curl -L -C - "<url>"`. `kaggle kernels output` is unusable here.
+- **Package ids:** release `com.aimring.th`, debug `com.aimring.th.debug` (applicationIdSuffix). A debug APK therefore installs **side by side** with the release one — if the user wants to replace their existing AimRing, build a release variant or drop the suffix.
+- Build takes ~12 min; first run ~17 min (SDK download).
+
+### Gotchas found while building
+- Upstream's `values/strings.xml` no longer has `about_based_on`, but our `SettingsScreen.kt` row reads it → `Unresolved reference 'about_based_on'`. Keep the key in `values/`, `values-ru/`, `values-zh/` (and `values-th/`) after every upgrade.
+- Signing: the APK is signed with the MicMask test key (`ad8ff0ba…686863`) so our builds replace each other.
