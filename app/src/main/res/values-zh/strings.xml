@@ -240,4 +240,6 @@
     <string name="s_no_thermal">不限制发热降速</string>
     <string name="s_no_thermal_short">手机发热时检测也不会变慢</string>
     <string name="s_no_thermal_hint">开（默认）：始终全速检测。关：温热时每秒 30 次，过热时每秒 15 次。</string>
+    <string name="s_hidden_capture">抓屏免授权（Shizuku）</string>
+    <string name="s_hidden_capture_short">由 Shizuku 建立隐藏显示，系统不再询问抓屏权限</string>
 </resources>

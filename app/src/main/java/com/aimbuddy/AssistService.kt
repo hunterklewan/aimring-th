@@ -121,7 +121,8 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
 
         val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
         val resultData = intent.getParcelableExtraCompat<Intent>(EXTRA_RESULT_DATA)
-        if (resultData == null) {
+        val hiddenOnly = intent.getBooleanExtra(EXTRA_HIDDEN_ONLY, false)
+        if (resultData == null && !hiddenOnly) {
             fail(AssistState.Failure.CAPTURE_DENIED, "Screen capture was not allowed")
             return
         }
@@ -151,7 +152,7 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
                     return@post
                 }
                 try {
-                    beginCapture(resultCode, resultData)
+                    beginCapture(resultCode, resultData ?: Intent())
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to start: ${e.message}", e)
                     fail(AssistState.Failure.START_FAILED, "Could not start: ${e.message}")
@@ -174,12 +175,40 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         return NativeBridge.loadModel(model.files, ModelProfileSpec.readFor(model.files.modelPath))
     }
 
+    /** อัดจอผ่าน Shizuku (ค่าเริ่มต้นเปิด); ถ้าใช้ไม่ได้จะถอยไปขอสิทธิ์ตามเดิม */
+    private fun hiddenCaptureWanted(): Boolean {
+        val v = getSharedPreferences("aimbuddy_prefs", Context.MODE_PRIVATE).getString(KEY_HIDDEN_CAPTURE, null)
+        return (if (v == null) true else v == "1") && HiddenCapture.available(this)
+    }
+
     private fun beginCapture(resultCode: Int, resultData: Intent) {
+        val shape = readDisplayShape()
+        if (hiddenCaptureWanted()) {
+            val hidden = runCatching {
+                val s = CaptureSession(this, resources.displayMetrics.densityDpi) {
+                    mainHandler.post {
+                        shutdown(AssistState.Failure.CAPTURE_ENDED)
+                        Toast.makeText(this, R.string.capture_ended_short, Toast.LENGTH_LONG).show()
+                    }
+                }
+                s.start(shape.width, shape.height)
+                s
+            }.getOrElse { e ->
+                Log.w(TAG, "shell mirror unavailable, asking for capture permission: ${e.message}")
+                null
+            }
+            if (hidden != null) {
+                Log.i(TAG, "Capturing through Shizuku: no permission needed")
+                capture = hidden
+                runWithSession(hidden, shape)
+                return
+            }
+        }
+
         val projectionManager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val projection = projectionManager.getMediaProjection(resultCode, resultData)
             ?: throw IllegalStateException("The system did not give out a screen capture")
 
-        val shape = readDisplayShape()
         val session = try {
             CaptureSession(projection, resources.displayMetrics.densityDpi) {
                 mainHandler.post {
@@ -194,6 +223,16 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         }
         capture = session
         val (captureWidth, captureHeight) = session.start(shape.width, shape.height)
+        runWithSession(session, shape, captureWidth to captureHeight)
+    }
+
+    /** ส่วนที่เหลือของการเริ่มทำงาน: ตั้งค่า display, เปิด detector, overlay และ touch helper */
+    private fun runWithSession(
+        session: CaptureSession,
+        shape: DisplayShape,
+        startedSize: Pair<Int, Int>? = null,
+    ) {
+        val (captureWidth, captureHeight) = startedSize ?: session.imageSize
         NativeBridge.configureDisplay(shape.width, shape.height, captureWidth, captureHeight, shape.rotation, shape.panelWidth, shape.panelHeight)
         shown = shape
 
@@ -449,6 +488,7 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
         const val ACTION_MENU = "com.aimbuddy.action.MENU"
         private const val EXTRA_RESULT_CODE = "resultCode"
         private const val EXTRA_RESULT_DATA = "resultData"
+        private const val EXTRA_HIDDEN_ONLY = "hiddenOnly"
 
         /** Starts the assist with the result of the screen capture permission dialog. */
         fun start(context: Context, resultCode: Int, resultData: Intent) {
@@ -456,6 +496,14 @@ class AssistService : Service(), NativeBridge.StreamerModeListener, NativeBridge
                 .setAction(ACTION_START)
                 .putExtra(EXTRA_RESULT_CODE, resultCode)
                 .putExtra(EXTRA_RESULT_DATA, resultData)
+            context.startForegroundService(intent)
+        }
+
+        /** Starts without asking for the capture permission: the shell side mirrors the screen. */
+        fun startHidden(context: Context) {
+            val intent = Intent(context, AssistService::class.java)
+                .setAction(ACTION_START)
+                .putExtra(EXTRA_HIDDEN_ONLY, true)
             context.startForegroundService(intent)
         }
 

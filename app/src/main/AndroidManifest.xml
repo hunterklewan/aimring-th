@@ -120,6 +120,10 @@
             android:name="moe.shizuku.client.V3_SUPPORT"
             android:value="true" />
 
+        <!-- Shell-side screen mirror (Shizuku UserService): creates a hidden VirtualDisplay, no capture dialog. -->
+        <service
+            android:name=".HiddenCaptureService"
+            android:exported="false" />
     </application>
 
 </manifest>

@@ -242,4 +242,6 @@
     <string name="s_no_thermal">No thermal limit</string>
     <string name="s_no_thermal_short">Detections never slow down when the phone heats up</string>
     <string name="s_no_thermal_hint">On (default): the detector always runs at full rate. Off: 30 detections a second when the phone is warm, 15 when it is hot.</string>
+    <string name="s_hidden_capture">No capture permission (Shizuku)</string>
+    <string name="s_hidden_capture_short">Mirror through Shizuku, so Android never asks to start capturing</string>
 </resources>

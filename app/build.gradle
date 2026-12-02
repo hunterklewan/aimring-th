@@ -231,6 +231,7 @@ android {
     }
 
     buildFeatures {
+        aidl = true
         compose = true
         prefab = true
         buildConfig = true

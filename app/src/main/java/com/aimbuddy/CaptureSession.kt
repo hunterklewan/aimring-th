@@ -19,11 +19,23 @@ import kotlin.math.roundToInt
  * the projection (the "stop sharing" chip, a lock screen), `onEnded` is called so the rest of the
  * app can shut down with it.
  */
-class CaptureSession(
-    private val projection: MediaProjection,
+class CaptureSession private constructor(
+    private val projection: MediaProjection?,
+    private val appContext: android.content.Context?,
     private val densityDpi: Int,
     private val onEnded: () -> Unit,
 ) {
+    /** Mirror through the capture permission the player grants. */
+    constructor(projection: MediaProjection, densityDpi: Int, onEnded: () -> Unit)
+        : this(projection, null, densityDpi, onEnded)
+
+    /**
+     * Mirror through Shizuku instead: a shell process creates the hidden display, so there is no
+     * capture permission and no recording indicator. [start] throws when the shell side refuses,
+     * and the caller falls back to the constructor above.
+     */
+    constructor(context: android.content.Context, densityDpi: Int, onEnded: () -> Unit)
+        : this(null, context.applicationContext, densityDpi, onEnded)
     private val thread = HandlerThread("aimbuddy-capture").also { it.start() }
     private val handler = Handler(thread.looper)
     private var reader: ImageReader? = null
@@ -45,7 +57,7 @@ class CaptureSession(
 
     init {
         // Android 14 and later require the callback to be registered before the mirror is created.
-        projection.registerCallback(callback, Handler(Looper.getMainLooper()))
+        projection?.registerCallback(callback, Handler(Looper.getMainLooper()))
     }
 
     /**
@@ -56,11 +68,21 @@ class CaptureSession(
         val (width, height) = captureSize(displayWidth, displayHeight)
         val newReader = createReader(width, height)
         reader = newReader
-        display = projection.createVirtualDisplay(
-            "AimRingTHCapture", width, height, densityDpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            newReader.surface, null, null
-        )
+        val p = projection
+        if (p != null) {
+            display = p.createVirtualDisplay(
+                "AimRingTHCapture", width, height, densityDpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                newReader.surface, null, null
+            )
+        } else {
+            // Shell-side mirror: no permission dialog. Throws here when it is refused.
+            val why = HiddenCapture.start(
+                appContext ?: throw IllegalStateException("no context"),
+                newReader.surface, width, height
+            )
+            if (why.isNotEmpty()) throw IllegalStateException(why)
+        }
         imageSize = width to height
         Log.i(TAG, "Capturing at ${width}x$height")
         return imageSize
@@ -69,6 +91,16 @@ class CaptureSession(
     /** Changes the size of the mirror after the display changed shape. Returns the new image size. */
     fun resize(displayWidth: Int, displayHeight: Int): Pair<Int, Int> {
         val (width, height) = captureSize(displayWidth, displayHeight)
+        if (projection == null) {
+            // Hidden mirror: ask the shell side for a display over the new reader's surface.
+            val oldReader = reader
+            val newReader = createReader(width, height)
+            reader = newReader
+            runCatching { HiddenCapture.start(appContext!!, newReader.surface, width, height) }
+            closeReader(oldReader)
+            imageSize = width to height
+            return imageSize
+        }
         val mirror = display ?: return imageSize
         val newReader = createReader(width, height)
         val oldReader = reader
@@ -91,8 +123,9 @@ class CaptureSession(
         display = null
         closeReader(reader)
         reader = null
-        runCatching { projection.unregisterCallback(callback) }
-        runCatching { projection.stop() }
+        if (projection == null) runCatching { HiddenCapture.stop() }
+        runCatching { projection?.unregisterCallback(callback) }
+        runCatching { projection?.stop() }
         thread.quitSafely()   // lets the queued close run first
         Log.i(TAG, "Capture stopped")
     }

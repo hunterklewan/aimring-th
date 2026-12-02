@@ -345,6 +345,14 @@ private fun PerformanceGroup(settings: SettingsView, actions: SettingsActions) {
                 onCheckedChange = { actions.set(com.aimbuddy.KEY_NO_THERMAL, if (it) "1" else "0") },
             )
         }
+        row {
+            SwitchRow(
+                title = stringResource(R.string.s_hidden_capture),
+                subtitle = stringResource(R.string.s_hidden_capture_short),
+                checked = settings.bool(com.aimbuddy.KEY_HIDDEN_CAPTURE, true),
+                onCheckedChange = { actions.set(com.aimbuddy.KEY_HIDDEN_CAPTURE, if (it) "1" else "0") },
+            )
+        }
     }
 }
 

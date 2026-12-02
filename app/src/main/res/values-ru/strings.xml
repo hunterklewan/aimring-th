@@ -240,4 +240,6 @@
     <string name="s_no_thermal">Без ограничения по нагреву</string>
     <string name="s_no_thermal_short">Обнаружение не замедляется при нагреве</string>
     <string name="s_no_thermal_hint">Вкл. (по умолчанию): полная частота обнаружения. Выкл.: 30 в секунду при нагреве, 15 при сильном нагреве.</string>
+    <string name="s_hidden_capture">Без разрешения на захват (Shizuku)</string>
+    <string name="s_hidden_capture_short">Захват через Shizuku: Android не спрашивает разрешение</string>
 </resources>

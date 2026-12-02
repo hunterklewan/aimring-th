@@ -18,8 +18,11 @@ private const val MODERATE_LIMIT_PER_SECOND = 30f
 private const val SEVERE_LIMIT_PER_SECOND = 15f
 private const val TAG = "ThermalGovernor"
 
-/** SharedPreferences key ของ «ไม่จำกัดตามความร้อน» (bool, ค่าเริ่มต้น true = เต็มประสิทธิภาพ) */
+/** SharedPreferences key ของ «ไม่จำกัดตามความร้อน» (string "1"/"0", ค่าเริ่มต้น true = เต็มประสิทธิภาพ) */
 const val KEY_NO_THERMAL = "noThermalLimit"
+
+/** SharedPreferences key ของ «อัดจอผ่าน Shizuku ไม่ต้องขอสิทธิ์» (string "1"/"0", ค่าเริ่มต้น true) */
+const val KEY_HIDDEN_CAPTURE = "hiddenCapture"
 
 /**
  * Eases off detection when the phone says it is getting hot. The detector is the biggest thing

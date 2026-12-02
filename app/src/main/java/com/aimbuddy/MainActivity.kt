@@ -459,6 +459,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestScreenCapture() {
+        // ผู้ใช้เปิด «อัดจอผ่าน Shizuku» ไว้และ Shizuku พร้อม: ไม่ต้องขอสิทธิ์อัดจอเลย
+        val hiddenOn = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getString(KEY_HIDDEN_CAPTURE, null)?.let { it == "1" } ?: true
+        if (hiddenOn && HiddenCapture.available(this)) {
+            Log.i(TAG, "Starting with the Shizuku mirror: no capture permission asked")
+            AssistService.startHidden(this)
+            return
+        }
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         // From Android 14 the dialog can offer to share a single app. The assist needs the whole
         // screen (the game and the overlay), so it asks for exactly that.
